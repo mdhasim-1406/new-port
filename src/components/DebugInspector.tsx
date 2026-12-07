@@ -1,102 +1,86 @@
 import { useEffect, useState } from 'react';
-import { ACT_LABELS, scrollStore, setStudioTheme, setViewMode } from '../lib/scrollStore';
-import type { StudioTheme, ViewMode } from '../types/scene';
+import { PROJECTS } from '../data/portfolio';
+import { CHAMBER_BANDS, flyToChamber, sanctuaryStore } from '../lib/sanctuaryStore';
+import type {
+  ChamberIndex,
+  FinaleShapeIndex,
+  ProjectId,
+  ProjectIndex,
+} from '../types/sanctuary';
 
 interface DebugSnapshot {
   fps: number;
-  progress: number;
-  activeAct: number;
-  viewMode: ViewMode;
-  triangles: number;
-  morphTargets: number;
-  fileSizeKb: number;
+  rawProgress: number;
+  easedProgress: number;
+  activeChamber: ChamberIndex;
+  activeProjectIndex: ProjectIndex;
+  inspectedProjectId: ProjectId | null;
+  finaleShapeIndex: FinaleShapeIndex;
+  rotundaAngularVelocity: number;
+  isRotundaHovered: boolean;
 }
 
-export interface DebugInspectorProps {
-  theme: StudioTheme;
-  onThemeChange: (theme: StudioTheme) => void;
-  viewMode?: ViewMode;
-  onViewModeChange?: (mode: ViewMode) => void;
+function readSnapshot(): DebugSnapshot {
+  return {
+    fps: sanctuaryStore.fps,
+    rawProgress: sanctuaryStore.rawProgress,
+    easedProgress: sanctuaryStore.easedProgress,
+    activeChamber: sanctuaryStore.activeChamber,
+    activeProjectIndex: sanctuaryStore.activeProjectIndex,
+    inspectedProjectId: sanctuaryStore.inspectedProjectId,
+    finaleShapeIndex: sanctuaryStore.finaleShapeIndex,
+    rotundaAngularVelocity: sanctuaryStore.rotundaAngularVelocity,
+    isRotundaHovered: sanctuaryStore.isRotundaHovered,
+  };
 }
 
-export function DebugInspector({
-  theme,
-  onThemeChange,
-  viewMode,
-  onViewModeChange,
-}: DebugInspectorProps) {
+export function DebugInspector() {
   const [expanded, setExpanded] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
   );
-  const [snap, setSnap] = useState<DebugSnapshot>({
-    fps: 60,
-    progress: 0,
-    activeAct: 0,
-    viewMode: viewMode ?? 'assembled',
-    triangles: 0,
-    morphTargets: 0,
-    fileSizeKb: 0,
-  });
+  const [snap, setSnap] = useState<DebugSnapshot>(() => readSnapshot());
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setSnap({
-        fps: scrollStore.fps,
-        progress: scrollStore.progress,
-        activeAct: scrollStore.activeAct,
-        viewMode: viewMode ?? scrollStore.viewMode,
-        triangles: scrollStore.modelStats.triangles,
-        morphTargets: scrollStore.modelStats.morphTargets,
-        fileSizeKb: scrollStore.modelStats.fileSizeKb,
-      });
-    }, 120);
+      setSnap(readSnapshot());
+    }, 100);
 
     return () => window.clearInterval(id);
-  }, [viewMode]);
+  }, []);
 
-  const toggleTheme = (next: StudioTheme) => {
-    setStudioTheme(next);
-    onThemeChange(next);
-  };
-
-  const toggleViewMode = (next: ViewMode) => {
-    setViewMode(next);
-    onViewModeChange?.(next);
-  };
+  const currentChamberLabel =
+    CHAMBER_BANDS[snap.activeChamber]?.label ?? CHAMBER_BANDS[0].label;
+  const currentProject = PROJECTS[snap.activeProjectIndex] ?? PROJECTS[0];
 
   if (!expanded) {
     return (
       <aside
-        aria-label="Studio Debug Inspector"
-        className="fixed right-3 bottom-3 z-50 flex items-center gap-2 border border-[var(--hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 font-mono text-[10px] text-[var(--ink-primary)]"
+        aria-label="Sanctuary Debug Inspector"
+        className="pointer-events-auto fixed right-3 bottom-3 z-50 flex items-center gap-2 border border-[var(--hairline)] bg-[var(--bg-pine-mist)] px-2.5 py-1.5 font-mono text-[10px] text-[var(--ink-primary)]"
       >
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="cursor-pointer uppercase tracking-[0.12em] text-[var(--signal-accent)]"
+          className="cursor-pointer uppercase tracking-[0.12em] text-[var(--signal-brass)]"
         >
           Debug · {snap.fps} FPS
         </button>
-        <span className="h-3 w-px bg-[var(--hairline)]" />
-        <button
-          type="button"
-          onClick={() => toggleTheme(theme === 'travertine' ? 'basalt' : 'travertine')}
-          className="cursor-pointer uppercase tracking-[0.08em] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-        >
-          {theme === 'travertine' ? 'A: Trav' : 'B: Basalt'}
-        </button>
+        <span className="h-3 w-px bg-[var(--hairline)]" aria-hidden="true" />
+        <span className="text-[var(--ink-muted)]">
+          ω {snap.rotundaAngularVelocity.toFixed(2)}
+        </span>
       </aside>
     );
   }
 
   return (
     <aside
-      aria-label="Studio Debug Inspector"
-      className="fixed right-3 bottom-3 z-50 w-[248px] border border-[var(--hairline)] bg-[var(--bg-elevated)] p-3.5 font-mono text-[11px] text-[var(--ink-primary)] md:right-4 md:bottom-4 md:w-[256px]"
+      aria-label="Sanctuary Debug Inspector"
+      className="pointer-events-auto fixed right-3 bottom-3 z-50 w-[264px] border border-[var(--hairline)] bg-[var(--bg-pine-mist)] p-3.5 font-mono text-[11px] text-[var(--ink-primary)] md:right-4 md:bottom-4 md:w-[276px]"
     >
       <div className="mb-2.5 flex items-center justify-between border-b border-[var(--hairline)] pb-2">
-        <span className="uppercase tracking-[0.14em] text-[var(--signal-accent)]">
-          Studio Debug
+        <span className="uppercase tracking-[0.14em] text-[var(--signal-brass)]">
+          Sanctuary Debug
         </span>
         <div className="flex items-center gap-2.5">
           <span className="text-[var(--ink-muted)]">{snap.fps} FPS</span>
@@ -112,79 +96,72 @@ export function DebugInspector({
       </div>
 
       <dl className="space-y-1.5">
-        <div className="flex justify-between">
-          <dt className="text-[var(--ink-muted)]">Progress</dt>
-          <dd>{(snap.progress * 100).toFixed(1)}%</dd>
+        <div className="flex justify-between gap-2">
+          <dt className="text-[var(--ink-muted)]">rawProgress</dt>
+          <dd>{snap.rawProgress.toFixed(4)}</dd>
         </div>
-        <div className="flex justify-between">
-          <dt className="text-[var(--ink-muted)]">Active Act</dt>
-          <dd>{ACT_LABELS[snap.activeAct] ?? '01 / Hero'}</dd>
+        <div className="flex justify-between gap-2">
+          <dt className="text-[var(--ink-muted)]">easedProgress</dt>
+          <dd>{snap.easedProgress.toFixed(4)}</dd>
         </div>
-        <div className="flex justify-between">
-          <dt className="text-[var(--ink-muted)]">Apparatus</dt>
-          <dd className="uppercase">{snap.viewMode}</dd>
+        <div className="flex justify-between gap-2">
+          <dt className="text-[var(--ink-muted)]">activeChamber</dt>
+          <dd className="text-right text-[var(--signal-brass)]">{currentChamberLabel}</dd>
         </div>
-        <div className="flex justify-between">
-          <dt className="text-[var(--ink-muted)]">Triangles</dt>
-          <dd>{snap.triangles.toLocaleString()}</dd>
+        <div className="flex justify-between gap-2">
+          <dt className="text-[var(--ink-muted)]">activeProjectIndex</dt>
+          <dd className="text-right">
+            {snap.activeProjectIndex} ({currentProject.title})
+          </dd>
         </div>
-        <div className="flex justify-between">
-          <dt className="text-[var(--ink-muted)]">Morph Keys</dt>
-          <dd>{snap.morphTargets}</dd>
+        <div className="flex justify-between gap-2">
+          <dt className="text-[var(--ink-muted)]">inspectedProjectId</dt>
+          <dd className="text-right text-[var(--signal-brass)]">
+            {snap.inspectedProjectId ?? 'null'}
+          </dd>
         </div>
-        <div className="flex justify-between">
-          <dt className="text-[var(--ink-muted)]">GLB Size</dt>
-          <dd>{snap.fileSizeKb > 0 ? `${snap.fileSizeKb} KB` : '—'}</dd>
+        <div className="flex justify-between gap-2">
+          <dt className="text-[var(--ink-muted)]">finaleShapeIndex</dt>
+          <dd className="text-right">{snap.finaleShapeIndex}</dd>
+        </div>
+        <div className="flex justify-between gap-2">
+          <dt className="text-[var(--ink-muted)]">rotundaAngularVel</dt>
+          <dd
+            className={
+              snap.isRotundaHovered && Math.abs(snap.rotundaAngularVelocity) < 0.005
+                ? 'text-[var(--signal-ember)]'
+                : 'text-[var(--ink-primary)]'
+            }
+          >
+            {snap.rotundaAngularVelocity.toFixed(2)}
+            {snap.isRotundaHovered ? ' (BRAKE)' : ''}
+          </dd>
         </div>
       </dl>
 
       <div className="mt-3 border-t border-[var(--hairline)] pt-2.5">
         <div className="mb-1.5 text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-          View Mode
+          Chamber Jump
         </div>
-        <div className="mb-2.5 grid grid-cols-2 gap-1.5">
-          {(['assembled', 'exploded'] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => toggleViewMode(mode)}
-              className={`cursor-pointer border px-2 py-1 text-[10px] uppercase tracking-[0.08em] transition-colors ${
-                snap.viewMode === mode
-                  ? 'border-[var(--signal-accent)] bg-[var(--signal-accent)] text-[var(--bg-canvas)]'
-                  : 'border-[var(--hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              {mode}
-            </button>
-          ))}
-        </div>
-
-        <div className="mb-1.5 text-[10px] uppercase tracking-[0.12em] text-[var(--ink-muted)]">
-          Theme Calibration
-        </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            onClick={() => toggleTheme('travertine')}
-            className={`cursor-pointer border px-2 py-1 text-[10px] uppercase tracking-[0.08em] transition-colors ${
-              theme === 'travertine'
-                ? 'border-[var(--signal-accent)] bg-[var(--signal-accent)] text-[var(--bg-canvas)]'
-                : 'border-[var(--hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            A: Travertine
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleTheme('basalt')}
-            className={`cursor-pointer border px-2 py-1 text-[10px] uppercase tracking-[0.08em] transition-colors ${
-              theme === 'basalt'
-                ? 'border-[var(--signal-accent)] bg-[var(--signal-accent)] text-[var(--bg-canvas)]'
-                : 'border-[var(--hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            B: Basalt
-          </button>
+        <div className="grid grid-cols-4 gap-1.5">
+          {CHAMBER_BANDS.map((band) => {
+            const isActive = snap.activeChamber === band.index;
+            return (
+              <button
+                key={band.id}
+                type="button"
+                onClick={() => flyToChamber(band.index)}
+                aria-label={`Jump to chamber ${band.code}`}
+                className={`cursor-pointer border px-2 py-1 text-[10px] uppercase tracking-[0.1em] transition-colors ${
+                  isActive
+                    ? 'border-[var(--signal-ember)] bg-[var(--signal-ember)] text-[var(--ink-primary)]'
+                    : 'border-[var(--hairline)] bg-[var(--bg-void)] text-[var(--ink-muted)] hover:border-[var(--signal-brass)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {band.code}
+              </button>
+            );
+          })}
         </div>
       </div>
     </aside>

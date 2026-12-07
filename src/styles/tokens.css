@@ -1,40 +1,41 @@
 /* ==========================================================================
-   TACTILE KINETIC STUDIO — HARD DESIGN CONSTITUTION (SINGLE SOURCE OF TRUTH)
-   Option A (Sunlit Travertine) is the default studio theme.
-   Option B (Smoked Basalt & Warm Brass) is switchable via ?debug=1 only.
+   THE BASALT ARCHIVE — OBSIDIAN & PINE CONSTITUTION (SINGLE SOURCE OF TRUTH)
+   Locked cinema-calibrated nocturnal sanctuary palette.
    ========================================================================== */
 
-:root {
-  /* Option A — Sunlit Travertine (Warm Architectural Daylight — Default) */
-  --bg-canvas: #ECE7DE;
-  --bg-elevated: #E3DDD1;
-  --ink-primary: #191715;
-  --ink-muted: #666057;
-  --hairline: rgba(25, 23, 21, 0.12);
-  --signal-accent: #B44B32;
-  --sculpture-base: #CFC6B8;
+:root,
+:root[data-theme='sanctuary'] {
+  /* Ground & Deep Mist (60%) */
+  --bg-void: #101312;
+  --bg-pine-mist: #16201B;
+
+  /* 3D Sculpted Stone Range (30%) */
+  --stone-shadow: #232926;
+  --stone-mid: #3A423E;
+
+  /* Typography & Hairlines (9%) */
+  --ink-primary: #EAE6DF;
+  --ink-muted: #919993;
+  --hairline: rgba(234, 230, 223, 0.14);
+
+  /* Focal Signal & Core Metal (1%) */
+  --signal-ember: #B54636;
+  --signal-brass: #C69B6D;
+
+  /* Aliases preserving ProjectDrawer & CopyEmailButton without rewrites */
+  --bg-canvas: var(--bg-void);
+  --bg-elevated: var(--bg-pine-mist);
+  --signal-accent: var(--signal-brass);
+  --sculpture-base: var(--stone-mid);
 
   /* Typography */
   --font-sans: 'Satoshi', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Layout & Motion Cadence */
-  --rail-max-width: 1360px;
-  --gutter: clamp(1.25rem, 3vw, 3.5rem);
+  --rail-max-width: 1440px;
+  --gutter: clamp(1.25rem, 3vw, 3.25rem);
   --ease-architectural: cubic-bezier(0.22, 1, 0.36, 1);
-
-  color-scheme: light;
-}
-
-:root[data-theme='basalt'] {
-  /* Option B — Smoked Basalt & Warm Brass (Sculptural Dark Studio) */
-  --bg-canvas: #141312;
-  --bg-elevated: #1D1B19;
-  --ink-primary: #EBE6DE;
-  --ink-muted: #968F85;
-  --hairline: rgba(235, 230, 222, 0.12);
-  --signal-accent: #C69B6D;
-  --sculpture-base: #3B3732;
 
   color-scheme: dark;
 }

@@ -13,6 +13,23 @@ const APPARATUS_TARGET = {
   maxTris: 25_000,
 };
 
+const RELIC_TARGETS = [
+  'aircast',
+  'fraudshield',
+  'helpdesk',
+  'aegis',
+].map((name) => ({
+  name: `relic-${name}`,
+  input: resolve(`tmp/relic-${name}-raw.glb`),
+  resized: resolve(`tmp/relic-${name}-resized.glb`),
+  webp: resolve(`tmp/relic-${name}-webp.glb`),
+  output: resolve(`public/models/relic-${name}.glb`),
+  maxBytes: 220 * 1024,
+  minTris: 6_000,
+  maxTris: 12_000,
+  texSize: '512',
+}));
+
 const M1_TARGETS = [
   {
     name: 'hero-totem',
@@ -53,8 +70,9 @@ function optimizeTarget(target) {
   mkdirSync(dirname(target.output), { recursive: true });
   console.log(`\n[assets:optimize] Processing ${target.name} (${target.input})...`);
 
-  // 1. Resize textures to <= 1024x1024
-  runGltfTransform(['resize', target.input, target.resized, '--width', '1024', '--height', '1024']);
+  // 1. Resize textures (512x512 for relics, <= 1024x1024 otherwise)
+  const texDim = target.texSize ?? '1024';
+  runGltfTransform(['resize', target.input, target.resized, '--width', texDim, '--height', texDim]);
 
   // 2. WebP texture compression (quality ~82)
   runGltfTransform(['webp', target.resized, target.webp, '--quality', '82']);
@@ -92,9 +110,22 @@ function optimizeTarget(target) {
     console.error(`[assets:optimize] FAIL: Could not parse triangle count for ${target.name}`);
     process.exit(1);
   }
+  return sizeBytes;
 }
 
-if (process.argv.includes('--m1')) {
+if (process.argv.includes('--relics')) {
+  let totalBytes = 0;
+  for (const target of RELIC_TARGETS) {
+    totalBytes += optimizeTarget(target);
+  }
+  const totalKb = (totalBytes / 1024).toFixed(1);
+  const maxTotalBytes = 850 * 1024;
+  console.log(`\n[assets:optimize] Total relics size: ${totalKb} KB (budget 850 KB)`);
+  if (totalBytes >= maxTotalBytes) {
+    console.error(`[assets:optimize] FAIL: Total relics size (${totalKb} KB) exceeds 850 KB budget.`);
+    process.exit(1);
+  }
+} else if (process.argv.includes('--m1')) {
   for (const target of M1_TARGETS) {
     optimizeTarget(target);
   }

@@ -636,3 +636,294 @@ def create_core_accent_material(name: str = "CoreAccentMat") -> bpy.types.Materi
     bsdf.inputs["Roughness"].default_value = 0.51
     links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     return mat
+
+
+# ---------------------------------------------------------------------------
+# Stage 2 Obsidian & Pine Relic Materials + 512x512 Cycles Bakes
+# ---------------------------------------------------------------------------
+
+RELIC_STONE_BASE_LINEAR = hex_to_linear_rgba("#363F3B")
+RELIC_STONE_LIGHT_LINEAR = hex_to_linear_rgba("#404A46")
+RELIC_STONE_DARK_LINEAR = hex_to_linear_rgba("#2B332F")
+RELIC_BRASS_LINEAR = hex_to_linear_rgba("#C69B6D")
+RELIC_EMBER_LINEAR = hex_to_linear_rgba("#B54636")
+RELIC_EMBER_GLOW_LINEAR = hex_to_linear_rgba("#C84D3B")
+
+
+def create_relic_stone_procedural(name: str = "RelicStoneMat_Proc") -> bpy.types.Material:
+    """
+    Honed dark basalt-serpentine procedural shader:
+    - Lifted #363F3B base albedo with subtle serpentine mineral grain (#2B332F..#404A46)
+    - Roughness constrained strictly to [0.64, 0.78]
+    - Crisp micro-mineral normal bump for 512x512 Cycles baking
+    """
+    mat = bpy.data.materials.new(name=name)
+    nt = ensure_material_nodes(mat)
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Metallic"].default_value = 0.0
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.30
+
+    tex_coord = nodes.new("ShaderNodeTexCoord")
+
+    # Subtle oblique mineral stratification
+    map_strat = nodes.new("ShaderNodeMapping")
+    map_strat.inputs["Scale"].default_value = (1.6, 1.6, 5.2)
+    map_strat.inputs["Rotation"].default_value = (0.08, -0.06, 0.22)
+    links.new(tex_coord.outputs["Object"], map_strat.inputs["Vector"])
+
+    noise_strat = nodes.new("ShaderNodeTexNoise")
+    noise_strat.inputs["Scale"].default_value = 3.4
+    noise_strat.inputs["Detail"].default_value = 6.0
+    noise_strat.inputs["Roughness"].default_value = 0.60
+    links.new(map_strat.outputs["Vector"], noise_strat.inputs["Vector"])
+
+    # Fine micro-mineral grain
+    noise_grain = nodes.new("ShaderNodeTexNoise")
+    noise_grain.inputs["Scale"].default_value = 46.0
+    noise_grain.inputs["Detail"].default_value = 8.0
+    noise_grain.inputs["Roughness"].default_value = 0.68
+    links.new(tex_coord.outputs["Object"], noise_grain.inputs["Vector"])
+
+    # Subtle Voronoi crystalline flecks
+    vor_fleck = nodes.new("ShaderNodeTexVoronoi")
+    vor_fleck.feature = "F1"
+    vor_fleck.inputs["Scale"].default_value = 54.0
+    vor_fleck.inputs["Randomness"].default_value = 0.92
+    links.new(tex_coord.outputs["Object"], vor_fleck.inputs["Vector"])
+
+    fleck_map = nodes.new("ShaderNodeMapRange")
+    fleck_map.clamp = True
+    fleck_map.inputs["From Min"].default_value = 0.0
+    fleck_map.inputs["From Max"].default_value = 0.35
+    fleck_map.inputs["To Min"].default_value = 0.0
+    fleck_map.inputs["To Max"].default_value = 1.0
+    links.new(vor_fleck.outputs["Distance"], fleck_map.inputs["Value"])
+
+    # Combine stratification & micro-grain
+    strat_ramp = nodes.new("ShaderNodeValToRGB")
+    strat_ramp.color_ramp.elements[0].position = 0.26
+    strat_ramp.color_ramp.elements[0].color = RELIC_STONE_DARK_LINEAR
+    el_mid = strat_ramp.color_ramp.elements.new(0.52)
+    el_mid.color = RELIC_STONE_BASE_LINEAR
+    strat_ramp.color_ramp.elements[-1].position = 0.80
+    strat_ramp.color_ramp.elements[-1].color = RELIC_STONE_LIGHT_LINEAR
+    links.new(noise_strat.outputs["Fac"], strat_ramp.inputs["Fac"])
+
+    grain_fac = nodes.new("ShaderNodeMapRange")
+    grain_fac.clamp = True
+    grain_fac.inputs["From Min"].default_value = 0.35
+    grain_fac.inputs["From Max"].default_value = 0.78
+    grain_fac.inputs["To Min"].default_value = 0.0
+    grain_fac.inputs["To Max"].default_value = 0.22
+    links.new(noise_grain.outputs["Fac"], grain_fac.inputs["Value"])
+
+    albedo_mix = nodes.new("ShaderNodeMix")
+    albedo_mix.data_type = "RGBA"
+    links.new(grain_fac.outputs["Result"], albedo_mix.inputs["Factor"])
+    links.new(strat_ramp.outputs["Color"], albedo_mix.inputs["A"])
+    albedo_mix.inputs["B"].default_value = RELIC_STONE_LIGHT_LINEAR
+    links.new(albedo_mix.outputs["Result"], bsdf.inputs["Base Color"])
+
+    # Roughness strictly in [0.64, 0.78]
+    rough_driver = nodes.new("ShaderNodeMix")
+    rough_driver.data_type = "FLOAT"
+    rough_driver.inputs["Factor"].default_value = 0.40
+    links.new(noise_grain.outputs["Fac"], rough_driver.inputs["A"])
+    links.new(fleck_map.outputs["Result"], rough_driver.inputs["B"])
+
+    rough_map = nodes.new("ShaderNodeMapRange")
+    rough_map.clamp = True
+    rough_map.inputs["From Min"].default_value = 0.25
+    rough_map.inputs["From Max"].default_value = 0.85
+    rough_map.inputs["To Min"].default_value = 0.64
+    rough_map.inputs["To Max"].default_value = 0.78
+    links.new(rough_driver.outputs["Result"], rough_map.inputs["Value"])
+    links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
+
+    # Micro-mineral bump height
+    bump_mix = nodes.new("ShaderNodeMix")
+    bump_mix.data_type = "FLOAT"
+    bump_mix.inputs["Factor"].default_value = 0.35
+    links.new(noise_grain.outputs["Fac"], bump_mix.inputs["A"])
+    links.new(fleck_map.outputs["Result"], bump_mix.inputs["B"])
+
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.36
+    bump.inputs["Distance"].default_value = 0.0028
+    links.new(bump_mix.outputs["Result"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def bake_relic_stone_maps(
+    stone_objects: list[bpy.types.Object],
+    bake_dir: str,
+    prefix: str,
+    size: int = 512,
+    samples: int = 48,
+) -> tuple[bpy.types.Image, bpy.types.Image, bpy.types.Image, bpy.types.Image]:
+    """Bake 512x512 Cycles BaseColor, AO, Roughness, and Normal maps for a relic."""
+    os.makedirs(bake_dir, exist_ok=True)
+    scene = bpy.context.scene
+    configure_cycles_device(scene, samples=samples)
+
+    if not scene.world:
+        scene.world = bpy.data.worlds.new("RelicBakeWorld")
+    if hasattr(scene.world, "light_settings"):
+        scene.world.light_settings.distance = 0.45
+
+    proc_mat = create_relic_stone_procedural(f"{prefix}_RelicStoneProc")
+    for obj in stone_objects:
+        obj.data.materials.clear()
+        obj.data.materials.append(proc_mat)
+
+    smart_uv_unwrap_group(stone_objects, island_margin=0.02)
+
+    nt = ensure_material_nodes(proc_mat)
+    nodes = nt.nodes
+
+    def new_bake_image(suffix: str, colorspace: str) -> bpy.types.Image:
+        img = bpy.data.images.new(f"{prefix}_{suffix}", width=size, height=size, alpha=False)
+        img.colorspace_settings.name = colorspace
+        return img
+
+    base_img = new_bake_image("basecolor", "sRGB")
+    ao_img = new_bake_image("ao", "Non-Color")
+    rough_img = new_bake_image("roughness", "Non-Color")
+    normal_img = new_bake_image("normal", "Non-Color")
+
+    bake_tex_node = nodes.new("ShaderNodeTexImage")
+    bake_tex_node.location = (-500, -350)
+    nodes.active = bake_tex_node
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in stone_objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = stone_objects[0]
+
+    scene.render.bake.use_selected_to_active = False
+    scene.render.bake.margin = 4
+
+    passes = [
+        ("DIFFUSE", base_img, os.path.join(bake_dir, f"{prefix}_basecolor.png")),
+        ("AO", ao_img, os.path.join(bake_dir, f"{prefix}_ao.png")),
+        ("ROUGHNESS", rough_img, os.path.join(bake_dir, f"{prefix}_roughness.png")),
+        ("NORMAL", normal_img, os.path.join(bake_dir, f"{prefix}_normal.png")),
+    ]
+
+    for bake_type, img, out_path in passes:
+        bake_tex_node.image = img
+        if bake_type == "DIFFUSE":
+            scene.render.bake.use_pass_direct = False
+            scene.render.bake.use_pass_indirect = False
+            scene.render.bake.use_pass_color = True
+        elif bake_type == "NORMAL":
+            scene.render.bake.normal_space = "TANGENT"
+        bpy.ops.object.bake(type=bake_type, use_clear=True, margin=4)
+        img.filepath_raw = out_path
+        img.file_format = "PNG"
+        img.save()
+        print(f"[bake] Saved {size}x{size} {bake_type} map -> {out_path}")
+
+    bpy.ops.object.select_all(action="DESELECT")
+    return base_img, ao_img, rough_img, normal_img
+
+
+def create_relic_stone_material(
+    base_img: bpy.types.Image,
+    ao_img: bpy.types.Image,
+    rough_img: bpy.types.Image,
+    normal_img: bpy.types.Image,
+    name: str = "RelicStoneMat",
+) -> bpy.types.Material:
+    """glTF PBR RelicStoneMat: #363F3B honed dark basalt-serpentine with baked AO, Roughness, Normal."""
+    mat = bpy.data.materials.new(name=name)
+    nt = ensure_material_nodes(mat)
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Metallic"].default_value = 0.0
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.30
+
+    tex_base = nodes.new("ShaderNodeTexImage")
+    tex_base.image = base_img
+    tex_base.location = (-450, 420)
+
+    tex_ao = nodes.new("ShaderNodeTexImage")
+    tex_ao.image = ao_img
+    tex_ao.location = (-450, 180)
+
+    tex_rough = nodes.new("ShaderNodeTexImage")
+    tex_rough.image = rough_img
+    tex_rough.location = (-450, -60)
+
+    tex_norm = nodes.new("ShaderNodeTexImage")
+    tex_norm.image = normal_img
+    tex_norm.location = (-650, -300)
+
+    norm_map = nodes.new("ShaderNodeNormalMap")
+    norm_map.space = "TANGENT"
+    norm_map.inputs["Strength"].default_value = 1.0
+    norm_map.location = (-320, -300)
+
+    gltf_out = nodes.new("ShaderNodeGroup")
+    gltf_out.node_tree = _get_or_create_gltf_output_group()
+    gltf_out.location = (220, 220)
+
+    links.new(tex_base.outputs["Color"], bsdf.inputs["Base Color"])
+    links.new(tex_ao.outputs["Color"], gltf_out.inputs["Occlusion"])
+    links.new(tex_rough.outputs["Color"], bsdf.inputs["Roughness"])
+    links.new(tex_norm.outputs["Color"], norm_map.inputs["Color"])
+    links.new(norm_map.outputs["Normal"], bsdf.inputs["Normal"])
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_relic_brass_material(name: str = "RelicBrassMat") -> bpy.types.Material:
+    """Brushed tungsten brass (#C69B6D, metallic 0.84, roughness 0.34)."""
+    mat = bpy.data.materials.new(name=name)
+    nt = ensure_material_nodes(mat)
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = RELIC_BRASS_LINEAR
+    bsdf.inputs["Metallic"].default_value = 0.84
+    bsdf.inputs["Roughness"].default_value = 0.34
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_relic_ember_material(name: str = "RelicEmberMat") -> bpy.types.Material:
+    """Oxidized kiln ember (#B54636, metallic 0.70, roughness 0.42, restrained slit emission)."""
+    mat = bpy.data.materials.new(name=name)
+    nt = ensure_material_nodes(mat)
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = RELIC_EMBER_LINEAR
+    bsdf.inputs["Metallic"].default_value = 0.70
+    bsdf.inputs["Roughness"].default_value = 0.42
+    if "Emission Color" in bsdf.inputs:
+        bsdf.inputs["Emission Color"].default_value = RELIC_EMBER_GLOW_LINEAR
+    if "Emission Strength" in bsdf.inputs:
+        bsdf.inputs["Emission Strength"].default_value = 0.55
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
