@@ -1,0 +1,103 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+
+const APPARATUS_TARGET = {
+  name: 'hero-apparatus',
+  input: resolve('tmp/apparatus-raw.glb'),
+  resized: resolve('tmp/apparatus-resized.glb'),
+  webp: resolve('tmp/apparatus-webp.glb'),
+  output: resolve('public/models/hero-apparatus.glb'),
+  maxBytes: 550 * 1024,
+  minTris: 16_000,
+  maxTris: 25_000,
+};
+
+const M1_TARGETS = [
+  {
+    name: 'hero-totem',
+    input: resolve('tmp/totem-raw.glb'),
+    resized: resolve('tmp/totem-resized.glb'),
+    webp: resolve('tmp/totem-webp.glb'),
+    output: resolve('public/models/hero-totem.glb'),
+    maxBytes: 600 * 1024,
+    minTris: 12_000,
+    maxTris: 25_000,
+  },
+  {
+    name: 'hero-monolith',
+    input: resolve('tmp/monolith-raw.glb'),
+    resized: resolve('tmp/monolith-resized.glb'),
+    webp: resolve('tmp/monolith-webp.glb'),
+    output: resolve('public/models/hero-monolith.glb'),
+    maxBytes: 600 * 1024,
+    minTris: 12_000,
+    maxTris: 25_000,
+  },
+];
+
+function runGltfTransform(args, capture = false) {
+  const npxBin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  return execFileSync(npxBin, ['--no-install', 'gltf-transform', ...args], {
+    stdio: capture ? 'pipe' : 'inherit',
+    encoding: 'utf8',
+  });
+}
+
+function optimizeTarget(target) {
+  if (!existsSync(target.input)) {
+    console.error(`Missing raw GLB at ${target.input}. Run "npm run blender:build-all" first.`);
+    process.exit(1);
+  }
+
+  mkdirSync(dirname(target.output), { recursive: true });
+  console.log(`\n[assets:optimize] Processing ${target.name} (${target.input})...`);
+
+  // 1. Resize textures to <= 1024x1024
+  runGltfTransform(['resize', target.input, target.resized, '--width', '1024', '--height', '1024']);
+
+  // 2. WebP texture compression (quality ~82)
+  runGltfTransform(['webp', target.resized, target.webp, '--quality', '82']);
+
+  // 3. Meshopt compression (NEVER Draco when morph targets / shape keys exist)
+  runGltfTransform(['meshopt', target.webp, target.output, '--level', 'medium']);
+
+  // 4. Inspect output and verify hard budgets
+  const inspectOutput = runGltfTransform(['inspect', target.output], true);
+  console.log(inspectOutput);
+
+  const sizeBytes = statSync(target.output).size;
+  const sizeKb = (sizeBytes / 1024).toFixed(1);
+  const maxKb = (target.maxBytes / 1024).toFixed(0);
+  console.log(`[assets:optimize] ${target.name} output: ${target.output} (${sizeKb} KB / budget ${maxKb} KB)`);
+
+  if (sizeBytes >= target.maxBytes) {
+    console.error(`[assets:optimize] FAIL: ${target.name} (${sizeKb} KB) exceeds ${maxKb} KB budget.`);
+    process.exit(1);
+  }
+
+  const triMatches = [...inspectOutput.matchAll(/│\s*TRIANGLES\s*│\s*\d+\s*│\s*([\d,]+)\s*│/g)];
+  if (triMatches.length > 0) {
+    const renderTris = triMatches.reduce((sum, m) => sum + Number(m[1].replace(/,/g, '')), 0);
+    console.log(
+      `[assets:optimize] ${target.name} verified triangles: ${renderTris} (budget ${target.minTris}-${target.maxTris})`,
+    );
+    if (renderTris < target.minTris || renderTris > target.maxTris) {
+      console.error(
+        `[assets:optimize] FAIL: ${target.name} triangle count ${renderTris} outside ${target.minTris}-${target.maxTris} budget.`,
+      );
+      process.exit(1);
+    }
+  } else {
+    console.error(`[assets:optimize] FAIL: Could not parse triangle count for ${target.name}`);
+    process.exit(1);
+  }
+}
+
+if (process.argv.includes('--m1')) {
+  for (const target of M1_TARGETS) {
+    optimizeTarget(target);
+  }
+} else {
+  optimizeTarget(APPARATUS_TARGET);
+}

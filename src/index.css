@@ -1,0 +1,60 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+
+@theme {
+  --color-canvas: var(--bg-canvas);
+  --color-elevated: var(--bg-elevated);
+  --color-ink: var(--ink-primary);
+  --color-muted: var(--ink-muted);
+  --color-hairline: var(--hairline);
+  --color-accent: var(--signal-accent);
+  --color-sculpture: var(--sculpture-base);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overscroll-behavior: none;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    overflow-x: hidden;
+    transition: background-color 280ms var(--ease-architectural), color 280ms var(--ease-architectural);
+  }
+
+  ::selection {
+    background-color: var(--signal-accent);
+    color: var(--bg-canvas);
+  }
+}
+
+/* Pointer-events pass-through so the right/upper 3D stage stays directly interactive */
+#main,
+#main > section {
+  pointer-events: none;
+}
+
+#main > section > div,
+#main > section > footer {
+  pointer-events: auto;
+}
+
+/* Whisper-thin 2% film grain overlay to eliminate 8-bit tonal banding */
+.studio-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0.022;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}

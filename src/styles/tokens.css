@@ -1,0 +1,40 @@
+/* ==========================================================================
+   TACTILE KINETIC STUDIO — HARD DESIGN CONSTITUTION (SINGLE SOURCE OF TRUTH)
+   Option A (Sunlit Travertine) is the default studio theme.
+   Option B (Smoked Basalt & Warm Brass) is switchable via ?debug=1 only.
+   ========================================================================== */
+
+:root {
+  /* Option A — Sunlit Travertine (Warm Architectural Daylight — Default) */
+  --bg-canvas: #ECE7DE;
+  --bg-elevated: #E3DDD1;
+  --ink-primary: #191715;
+  --ink-muted: #666057;
+  --hairline: rgba(25, 23, 21, 0.12);
+  --signal-accent: #B44B32;
+  --sculpture-base: #CFC6B8;
+
+  /* Typography */
+  --font-sans: 'Satoshi', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Layout & Motion Cadence */
+  --rail-max-width: 1360px;
+  --gutter: clamp(1.25rem, 3vw, 3.5rem);
+  --ease-architectural: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: light;
+}
+
+:root[data-theme='basalt'] {
+  /* Option B — Smoked Basalt & Warm Brass (Sculptural Dark Studio) */
+  --bg-canvas: #141312;
+  --bg-elevated: #1D1B19;
+  --ink-primary: #EBE6DE;
+  --ink-muted: #968F85;
+  --hairline: rgba(235, 230, 222, 0.12);
+  --signal-accent: #C69B6D;
+  --sculpture-base: #3B3732;
+
+  color-scheme: dark;
+}
