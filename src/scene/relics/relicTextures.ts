@@ -762,70 +762,81 @@ function createFraudShieldFingerprintTexture(): THREE.CanvasTexture {
 
   // Soft crimson core halo
   const halo = ctx.createRadialGradient(cx, cy, 12, cx, cy, 210);
-  halo.addColorStop(0, 'rgba(244, 63, 94, 0.24)');
-  halo.addColorStop(0.65, 'rgba(225, 29, 72, 0.08)');
+  halo.addColorStop(0, 'rgba(225, 29, 72, 0.36)');
+  halo.addColorStop(0.65, 'rgba(225, 29, 72, 0.14)');
   halo.addColorStop(1, 'rgba(225, 29, 72, 0)');
   ctx.fillStyle = halo;
   ctx.fillRect(0, 0, 512, 512);
 
   // Outer precision biometric reticle
   ctx.save();
-  ctx.strokeStyle = 'rgba(244, 63, 94, 0.42)';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(251, 113, 133, 0.72)';
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.arc(cx, cy - 6, 206, 0, Math.PI * 2);
   ctx.stroke();
-  drawCornerBrackets(ctx, 56, 50, 400, 412, 24, 'rgba(251, 113, 133, 0.72)', 2);
+  drawCornerBrackets(ctx, 56, 50, 400, 412, 24, 'rgba(251, 113, 133, 0.9)', 2.6);
   ctx.restore();
 
-  // Clip fingerprint ridges to an oval biometric boundary
+  // Concentric whorl/loop biometric arcs rendered via parametric polylines
+  // (avoids GPU Canvas2D Skia clip+ellipse+shadowBlur batch drops)
   ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, 128, 168, 0, 0, Math.PI * 2);
-  ctx.clip();
-
-  ctx.shadowColor = 'rgba(244, 63, 94, 0.8)';
-  ctx.shadowBlur = 7;
-  ctx.strokeStyle = '#F43F5E';
   ctx.lineCap = 'round';
-  ctx.lineWidth = 4.2;
+  ctx.lineJoin = 'round';
 
-  // Concentric whorl/loop biometric arcs with realistic deterministic breaks
-  const ridgeCount = 15;
-  for (let i = 0; i < ridgeCount; i++) {
-    const rx = 14 + i * 9.5;
-    const ry = 22 + i * 11.4;
-    const segments = i < 3 ? 2 : 3;
-    for (let s = 0; s < segments; s++) {
-      const start =
-        (s / segments) * Math.PI * 2 +
-        Math.sin(i * 1.7 + s * 2.1) * 0.25 +
-        i * 0.35;
-      const span = (Math.PI * 2) / segments - (0.28 + ((i + s) % 3) * 0.1);
+  const drawRidgeSet = (strokeStyle: string, lineWidth: number) => {
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = lineWidth;
+
+    const ridgeCount = 13;
+    for (let i = 0; i < ridgeCount; i++) {
+      const rx = Math.min(132, 14 + i * 9.8);
+      const ry = Math.min(168, 22 + i * 12.1);
+      const centerY = cy - 10 + i * 1.1;
+      const centerX = cx + Math.sin(i * 0.6) * 2.5;
+      const tilt = 0.04;
+      const cosT = Math.cos(tilt);
+      const sinT = Math.sin(tilt);
+      const segments = i < 3 ? 2 : 3;
+
+      for (let s = 0; s < segments; s++) {
+        const start =
+          (s / segments) * Math.PI * 2 +
+          Math.sin(i * 1.7 + s * 2.1) * 0.25 +
+          i * 0.35;
+        const span = (Math.PI * 2) / segments - (0.28 + ((i + s) % 3) * 0.1);
+        const steps = 20;
+
+        ctx.beginPath();
+        for (let k = 0; k <= steps; k++) {
+          const theta = start + (k / steps) * span;
+          const lx = rx * Math.cos(theta);
+          const ly = ry * Math.sin(theta);
+          const px = centerX + lx * cosT - ly * sinT;
+          const py = centerY + lx * sinT + ly * cosT;
+          if (k === 0) {
+            ctx.moveTo(px, py);
+          } else {
+            ctx.lineTo(px, py);
+          }
+        }
+        ctx.stroke();
+      }
+    }
+
+    // Lower basal arch ridges within the oval footprint
+    for (let j = 0; j < 4; j++) {
+      const yOff = cy + 122 + j * 12;
+      const halfSpan = Math.max(48, 108 - j * 16);
       ctx.beginPath();
-      ctx.ellipse(
-        cx + Math.sin(i * 0.6) * 2.5,
-        cy - 8 + i * 1.4,
-        rx,
-        ry,
-        0.04,
-        start,
-        start + span,
-      );
+      ctx.moveTo(cx - halfSpan, yOff + 12);
+      ctx.quadraticCurveTo(cx, yOff - 16, cx + halfSpan, yOff + 12);
       ctx.stroke();
     }
-  }
+  };
 
-  // Lower basal arch ridges
-  ctx.strokeStyle = '#FB7185';
-  ctx.lineWidth = 3.8;
-  for (let j = 0; j < 4; j++) {
-    const yOff = cy + 126 + j * 13;
-    ctx.beginPath();
-    ctx.moveTo(cx - 110, yOff + 14);
-    ctx.quadraticCurveTo(cx, yOff - 18, cx + 110, yOff + 14);
-    ctx.stroke();
-  }
+  drawRidgeSet('rgba(225, 29, 72, 0.38)', 11);
+  drawRidgeSet('#FB7185', 4.6);
   ctx.restore();
 
   return finalizeTexture(canvas);
@@ -1033,45 +1044,45 @@ function createHelpDeskWorkflowTexture(): THREE.CanvasTexture {
   const { canvas, ctx } = created;
   ctx.clearRect(0, 0, 384, 384);
 
-  // Translucent slate-blue dark card
+  // Rich high-contrast dark slate backing
   drawRoundedRectPath(ctx, 10, 10, 364, 364, 22);
   const bg = ctx.createLinearGradient(10, 10, 374, 374);
-  bg.addColorStop(0, 'rgba(12, 24, 44, 0.90)');
-  bg.addColorStop(1, 'rgba(9, 17, 32, 0.86)');
+  bg.addColorStop(0, 'rgba(12, 20, 30, 0.94)');
+  bg.addColorStop(1, 'rgba(10, 17, 26, 0.90)');
   ctx.fillStyle = bg;
   ctx.fill();
 
   ctx.save();
   ctx.clip();
-  drawScanlines(ctx, 384, 384, 8, 'rgba(96, 165, 250, 0.045)');
+  drawScanlines(ctx, 384, 384, 8, 'rgba(96, 165, 250, 0.05)');
   ctx.restore();
 
   // Slate-blue luminous border
   ctx.save();
-  ctx.shadowColor = 'rgba(96, 165, 250, 0.52)';
+  ctx.shadowColor = 'rgba(96, 165, 250, 0.58)';
   ctx.shadowBlur = 12;
   ctx.strokeStyle = '#60A5FA';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.6;
   drawRoundedRectPath(ctx, 10, 10, 364, 364, 22);
   ctx.stroke();
   ctx.restore();
   drawCornerBrackets(ctx, 18, 18, 348, 348, 16, '#BFDBFE', 1.8);
 
   // Header
-  ctx.fillStyle = '#EFF6FF';
+  ctx.fillStyle = '#F8FAFC';
   ctx.font = `600 22px ${FONT_DISPLAY}`;
   ctx.textBaseline = 'middle';
-  ctx.fillText('HelpDesk Workflow', 32, 52);
+  ctx.fillText('HelpDesk Workflow', 32, 46);
 
   ctx.fillStyle = '#60A5FA';
   ctx.font = `500 13px ${FONT_MONO}`;
-  ctx.fillText('RAG + FASTAPI · SLA < 2S', 32, 80);
+  ctx.fillText('RAG + FASTAPI · SLA < 2S', 32, 70);
 
-  ctx.strokeStyle = 'rgba(96, 165, 250, 0.26)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(96, 165, 250, 0.34)';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(32, 100);
-  ctx.lineTo(352, 100);
+  ctx.moveTo(32, 88);
+  ctx.lineTo(352, 88);
   ctx.stroke();
 
   const rows: readonly { symbol: string; title: string; badge: string }[] = [
@@ -1081,37 +1092,37 @@ function createHelpDeskWorkflowTexture(): THREE.CanvasTexture {
   ];
 
   rows.forEach((row, idx) => {
-    const ry = 122 + idx * 78;
-    drawRoundedRectPath(ctx, 32, ry, 320, 62, 12);
-    ctx.fillStyle = idx === 2 ? 'rgba(59, 130, 246, 0.22)' : 'rgba(30, 58, 138, 0.24)';
+    const ry = 104 + idx * 80;
+    drawRoundedRectPath(ctx, 32, ry, 320, 66, 12);
+    ctx.fillStyle = idx === 2 ? 'rgba(59, 130, 246, 0.28)' : 'rgba(23, 42, 78, 0.42)';
     ctx.fill();
-    ctx.strokeStyle = idx === 2 ? 'rgba(147, 197, 253, 0.72)' : 'rgba(96, 165, 250, 0.45)';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = idx === 2 ? 'rgba(147, 197, 253, 0.85)' : 'rgba(96, 165, 250, 0.58)';
+    ctx.lineWidth = 1.8;
     ctx.stroke();
 
     // Icon badge on left
-    ctx.fillStyle = 'rgba(96, 165, 250, 0.20)';
+    ctx.fillStyle = 'rgba(96, 165, 250, 0.24)';
     ctx.beginPath();
-    ctx.arc(64, ry + 31, 18, 0, Math.PI * 2);
+    ctx.arc(64, ry + 33, 18, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#93C5FD';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    ctx.fillStyle = '#DBEAFE';
+    ctx.fillStyle = '#EFF6FF';
     ctx.font = `600 22px ${FONT_DISPLAY}`;
     ctx.textAlign = 'center';
-    ctx.fillText(row.symbol, 64, ry + 32);
+    ctx.fillText(row.symbol, 64, ry + 34);
 
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#EFF6FF';
-    ctx.font = `500 21px ${FONT_DISPLAY}`;
-    ctx.fillText(row.title, 96, ry + 32);
+    ctx.fillStyle = '#F8FAFC';
+    ctx.font = `600 20px ${FONT_DISPLAY}`;
+    ctx.fillText(row.title, 96, ry + 34);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(147, 197, 253, 0.78)';
+    ctx.fillStyle = 'rgba(191, 219, 254, 0.88)';
     ctx.font = `500 13px ${FONT_MONO}`;
-    ctx.fillText(row.badge, 336, ry + 32);
+    ctx.fillText(row.badge, 336, ry + 34);
     ctx.textAlign = 'left';
   });
 

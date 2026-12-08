@@ -8,28 +8,28 @@ interface DwellKnot {
  * C1 piecewise cubic Hermite knots mapping raw scroll progress (0..1)
  * to eased camera rail progress (0..1).
  *
- * Stage 4 Chamber dwell centers:
- * - 00 Threshold:          0.00 -> 0.00 (0.00-0.18)
- * - 01 Rotunda:            0.36 -> 0.36 (0.18-0.54, slow plateau across 0.22-0.50 -> 0.325-0.395)
- * -    Vertical Vortex Arc: 0.52 -> 0.65 (elevating over Rotunda pedestals, peak at 0.59 -> 0.59)
- * - 02 Inner Sanctum:      0.68 -> 0.68 (0.54-0.78, UI reveal >= 0.63, dwell across 0.65-0.72)
- * - 03 Singularity Core:   1.00 -> 1.00 (0.78-1.00)
+ * Stage 5 Dual-Realm dwell & portal timing:
+ * - 00 Threshold:          0.00 -> 0.00 (0.00-0.17)
+ * - 01 Rotunda:            0.35 -> 0.35 (0.17-0.52, slow plateau across 0.21-0.49 -> 0.315-0.385)
+ * -    Quantum Portal Cut: 0.60 -> 0.60 (0.52-0.64 Event Horizon, peak flash/swap at exact 0.60)
+ * - 02 Quantum Field:      0.72 -> 0.72 (0.64-0.82, UI reveal >= 0.64)
+ * - 03 Contact Realm:      1.00 -> 1.00 (0.82-1.00)
  *
  * Every segment satisfies alpha^2 + beta^2 <= 9 (Fritsch-Carlson condition)
  * with strictly positive slopes, guaranteeing C1 continuity and strict monotonicity.
  */
 export const DWELL_KNOTS: readonly DwellKnot[] = [
   { x: 0.0, y: 0.0, m: 0.45 },
-  { x: 0.18, y: 0.25, m: 2.0 },
-  { x: 0.22, y: 0.325, m: 0.25 },
-  { x: 0.36, y: 0.36, m: 0.22 },
-  { x: 0.5, y: 0.395, m: 0.25 },
-  { x: 0.54, y: 0.48, m: 2.25 },
-  { x: 0.59, y: 0.59, m: 1.95 },
-  { x: 0.65, y: 0.665, m: 0.32 },
-  { x: 0.68, y: 0.68, m: 0.28 },
-  { x: 0.72, y: 0.7, m: 0.4 },
-  { x: 0.8, y: 0.8, m: 1.5 },
+  { x: 0.17, y: 0.24, m: 2.0 },
+  { x: 0.21, y: 0.315, m: 0.25 },
+  { x: 0.35, y: 0.35, m: 0.22 },
+  { x: 0.49, y: 0.385, m: 0.25 },
+  { x: 0.53, y: 0.47, m: 2.1 },
+  { x: 0.6, y: 0.6, m: 1.85 },
+  { x: 0.68, y: 0.7, m: 0.4 },
+  { x: 0.72, y: 0.72, m: 0.35 },
+  { x: 0.76, y: 0.74, m: 0.45 },
+  { x: 0.83, y: 0.83, m: 1.45 },
   { x: 1.0, y: 1.0, m: 0.35 },
 ] as const;
 

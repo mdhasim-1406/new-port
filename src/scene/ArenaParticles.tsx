@@ -82,7 +82,7 @@ void main() {
     baseSize = mix(1.15, 1.95, seed);
   }
 
-  // Singularity Breach warp: radially expand and streak particles past the lens around t ~ 0.59
+  // Quantum Breach warp: radially expand and streak particles past the lens from 0.52 -> 0.60
   float dive = clamp(uDiveIntensity, 0.0, 1.0);
   float warp = dive * dive * (3.0 - 2.0 * dive);
   if (warp > 0.0001) {
@@ -93,20 +93,20 @@ void main() {
       : vec2(cos(seed * 6.2831), sin(seed * 6.2831));
     vec2 xyPerp = vec2(-xyDir.y, xyDir.x);
 
-    float spiralAngle = warp * (2.6 + 2.2 * seed) + paramA * 6.2831;
+    float spiralAngle = warp * (2.4 + 2.0 * seed) + paramA * 6.2831;
     vec2 rotatedDir = xyDir * cos(spiralAngle) + xyPerp * sin(spiralAngle);
-    float radialExpand = (1.6 + 5.2 * seed) * warp;
+    float radialExpand = (1.8 + 6.0 * seed) * warp;
     float streamZ = mix(
       worldPos.z,
-      cameraPosition.z + mix(3.2, -9.5, fract(seed * 1.73 + uTime * 0.85)),
+      cameraPosition.z + mix(3.6, -10.5, fract(seed * 1.97 + uTime * 1.05)),
       warp
     );
 
     worldPos.xy = mix(worldPos.xy, CORE_CENTER.xy + rotatedDir * (xyLen + radialExpand), warp);
     worldPos.z = streamZ;
 
-    baseSize *= 1.0 + warp * 1.1;
-    lifeFade = mix(lifeFade, mix(0.22, 0.42, seed), warp);
+    baseSize *= 1.0 + warp * 1.45;
+    lifeFade = mix(lifeFade, mix(0.28, 0.56, seed), warp);
   }
 
   vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
@@ -129,6 +129,8 @@ const coreFragmentShader = /* glsl */ `
 uniform vec3 uPineAsh;
 uniform vec3 uBrass;
 uniform vec3 uEmber;
+uniform vec3 uCyan;
+uniform float uDiveIntensity;
 
 varying float vColorSeed;
 varying float vAlpha;
@@ -146,16 +148,19 @@ void main() {
   vec3 col;
   if (vRole > 0.5) {
     col = mix(uBrass, uEmber, smoothstep(0.45, 0.92, vColorSeed) * 0.72);
-  } else if (vColorSeed < 0.44) {
-    col = mix(uPineAsh, uBrass, (vColorSeed / 0.44) * 0.52);
-  } else if (vColorSeed < 0.80) {
-    col = mix(uBrass, uEmber, ((vColorSeed - 0.44) / 0.36) * 0.42);
+  } else if (vColorSeed < 0.16) {
+    // Subtle quantum cyan hints at the center of the energy core
+    col = mix(uPineAsh, uCyan, 0.62 + uDiveIntensity * 0.35);
+  } else if (vColorSeed < 0.48) {
+    col = mix(uPineAsh, uBrass, ((vColorSeed - 0.16) / 0.32) * 0.58);
+  } else if (vColorSeed < 0.82) {
+    col = mix(uBrass, uEmber, ((vColorSeed - 0.48) / 0.34) * 0.42);
   } else {
-    col = mix(uEmber, uBrass, ((vColorSeed - 0.80) / 0.20) * 0.35);
+    col = mix(uEmber, uBrass, ((vColorSeed - 0.82) / 0.18) * 0.35);
   }
 
   float alpha = bokeh * vAlpha * vFogFactor;
-  gl_FragColor = vec4(col * (0.64 + 0.24 * bokeh), alpha);
+  gl_FragColor = vec4(col * (0.66 + 0.28 * bokeh + uDiveIntensity * 0.25), alpha);
 }
 `;
 
@@ -238,6 +243,7 @@ export function ArenaParticles() {
           uPineAsh: { value: new THREE.Color('#5B6E63') },
           uBrass: { value: new THREE.Color('#C69B6D') },
           uEmber: { value: new THREE.Color('#B54636') },
+          uCyan: { value: new THREE.Color('#38BDF8') },
         },
         vertexShader: coreVertexShader,
         fragmentShader: coreFragmentShader,
@@ -259,12 +265,12 @@ export function ArenaParticles() {
     const corePoints = corePointsRef.current;
     if (!corePoints) return;
 
-    const visible = sanctuaryStore.easedProgress <= 0.70;
+    const visible = sanctuaryStore.easedProgress < 0.6;
     corePoints.visible = visible;
     if (!visible) return;
 
     const coreMat = corePoints.material;
-    coreMat.uniforms.uPixelRatio.value = Math.min(viewport.dpr || 1, 1.75);
+    coreMat.uniforms.uPixelRatio.value = Math.min(viewport.dpr || 1, 1.5);
 
     if (reducedMotionRef.current) {
       coreMat.uniforms.uDiveIntensity.value = 0;
@@ -273,7 +279,7 @@ export function ArenaParticles() {
 
     elapsedRef.current += Math.min(delta, 0.05);
     coreMat.uniforms.uTime.value = elapsedRef.current;
-    coreMat.uniforms.uDiveIntensity.value = sanctuaryStore.diveIntensity;
+    coreMat.uniforms.uDiveIntensity.value = sanctuaryStore.breachIntensity;
   });
 
   return (

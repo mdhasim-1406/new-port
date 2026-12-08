@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { sanctuaryStore } from '../lib/sanctuaryStore';
+import { sanctuaryStore, setActiveRealm } from '../lib/sanctuaryStore';
+import type { RealmId } from '../types/sanctuary';
 
-const RAIL_T_KNOTS = [0.0, 0.14, 0.36, 0.44, 0.54, 0.59, 0.65, 0.7, 0.84, 1.0] as const;
+const REALM_A_KNOTS = [0.0, 0.14, 0.35, 0.48, 0.56, 0.6] as const;
+const REALM_B_KNOTS = [0.6, 0.66, 0.72, 0.86, 1.0] as const;
 const MAX_BANK_RAD = THREE.MathUtils.degToRad(2.0);
-const BREACH_START = 0.5;
-const BREACH_END = 0.68;
+const PORTAL_THRESHOLD = 0.6;
 
-// Spatial Macro Inspection Camera Dive targets around front relic anchor (0, 1.45, -11.9)
+// Verified Spatial Macro Inspection Camera Dive targets around front relic anchor (0, 1.35, -11.9)
 const DESKTOP_INSPECT_POS = new THREE.Vector3(0.0, 1.48, -8.25);
 const DESKTOP_INSPECT_LOOK = new THREE.Vector3(0.92, 1.14, -11.9);
 const MOBILE_INSPECT_POS = new THREE.Vector3(0.0, 1.05, -8.25);
 const MOBILE_INSPECT_LOOK = new THREE.Vector3(0.0, 0.5, -11.9);
 
 interface CurveKnotRemapper {
+  tKnots: readonly number[];
   uKnots: number[];
   slopes: number[];
 }
@@ -37,14 +39,9 @@ function buildMonotoneRemapper(tKnots: readonly number[]): CurveKnotRemapper {
   for (let i = 1; i < n - 1; i++) {
     const s0 = secants[i - 1];
     const s1 = secants[i];
-    if (s0 <= 0 || s1 <= 0) {
-      slopes[i] = 0;
-    } else {
-      slopes[i] = (2 * s0 * s1) / (s0 + s1);
-    }
+    slopes[i] = s0 <= 0 || s1 <= 0 ? 0 : (2 * s0 * s1) / (s0 + s1);
   }
 
-  // Enforce Fritsch-Carlson monotonicity bound per segment
   for (let i = 0; i < n - 1; i++) {
     const d = secants[i];
     if (d <= 0) {
@@ -62,32 +59,28 @@ function buildMonotoneRemapper(tKnots: readonly number[]): CurveKnotRemapper {
     }
   }
 
-  return { uKnots, slopes };
+  return { tKnots, uKnots, slopes };
 }
 
 function remapRailParameter(t: number, remapper: CurveKnotRemapper): number {
-  if (t <= 0) return 0;
-  if (t >= 1) return 1;
+  const { tKnots, uKnots, slopes } = remapper;
+  const n = tKnots.length;
+  if (t <= tKnots[0]) return 0;
+  if (t >= tKnots[n - 1]) return 1;
 
-  for (let i = 0; i < RAIL_T_KNOTS.length - 1; i++) {
-    const t0 = RAIL_T_KNOTS[i];
-    const t1 = RAIL_T_KNOTS[i + 1];
+  for (let i = 0; i < n - 1; i++) {
+    const t0 = tKnots[i];
+    const t1 = tKnots[i + 1];
     if (t <= t1) {
       const h = t1 - t0;
       const s = (t - t0) / h;
       const s2 = s * s;
       const s3 = s2 * s;
-      const u0 = remapper.uKnots[i];
-      const u1 = remapper.uKnots[i + 1];
-      const m0 = remapper.slopes[i];
-      const m1 = remapper.slopes[i + 1];
-
       const value =
-        (2 * s3 - 3 * s2 + 1) * u0 +
-        (s3 - 2 * s2 + s) * h * m0 +
-        (-2 * s3 + 3 * s2) * u1 +
-        (s3 - s2) * h * m1;
-
+        (2 * s3 - 3 * s2 + 1) * uKnots[i] +
+        (s3 - 2 * s2 + s) * h * slopes[i] +
+        (-2 * s3 + 3 * s2) * uKnots[i + 1] +
+        (s3 - s2) * h * slopes[i + 1];
       return THREE.MathUtils.clamp(value, 0, 1);
     }
   }
@@ -101,24 +94,31 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /**
- * Smooth C1 bell curve peaking at 1.0 at easedProgress = 0.59 across [0.50 .. 0.68].
+ * Asymmetric piecewise sin^2 bell peaking cleanly at 1.0 at exact center `peak`.
  */
-function computeBreachBell(easedProgress: number): number {
-  if (easedProgress <= BREACH_START || easedProgress >= BREACH_END) return 0;
-  const phase = (easedProgress - BREACH_START) / (BREACH_END - BREACH_START);
-  const s = Math.sin(Math.PI * phase);
+function computeAsymmetricBell(x: number, start: number, peak: number, end: number): number {
+  if (x <= start || x >= end) return 0;
+  const u =
+    x <= peak
+      ? (x - start) / Math.max(1e-5, peak - start)
+      : (end - x) / Math.max(1e-5, end - peak);
+  const s = Math.sin((THREE.MathUtils.clamp(u, 0, 1) * Math.PI) / 2);
   return s * s;
 }
 
 /**
- * Scroll-driven CatmullRom camera rail with a zero-collision Vertical Vortex Arc
- * elevating up and over all Rotunda pedestals (y: 1.45 -> 3.45 -> 2.05 across
- * z: -6.8 -> -15.5 -> -26.5) while angling lookAt downward toward (0, 1.35, -15.5)
- * before lifting smoothly forward toward (0, 1.5, -42.0) in Chamber 02.
+ * Dual-Realm Quantum Portal Camera Rail:
+ * - Realm A (0.00 -> 0.60): Threshold Arch -> Rotunda -> zero-collision plunge dead-centre
+ *   into the glowing particle core at (0, 1.35, -15.4).
+ * - Portal Swap at exact t = 0.60: 1-frame damping bypass teleport into Realm B behind peak flash.
+ * - Realm B (0.60 -> 1.00): Emerges into Quantum Field waves & settles facing the
+ *   right-framed Quantum Contact Singularity (left-framed Contact typography on desktop).
+ * - Spatial Macro Inspection Camera Dive preserved cleanly for all 4 Rotunda relics.
  */
 export function CameraRail() {
   const prefersReducedMotionRef = useRef(false);
   const initializedRef = useRef(false);
+  const prevRealmRef = useRef<RealmId>('sanctuary');
 
   const dampedPosRef = useRef(new THREE.Vector3(0, 1.35, 14.5));
   const dampedLookRef = useRef(new THREE.Vector3(0, 1.45, 4.0));
@@ -131,82 +131,117 @@ export function CameraRail() {
   const fpsElapsedRef = useRef(0);
 
   const rails = useMemo(() => {
-    const desktopPosCurve = new THREE.CatmullRomCurve3(
+    const realmADesktopPos = new THREE.CatmullRomCurve3(
       [
         new THREE.Vector3(0, 1.35, 14.5), // 0.00 Threshold
         new THREE.Vector3(0, 1.35, 2.0), // 0.14 Archway glide
-        new THREE.Vector3(-1.2, 1.45, -6.8), // 0.36 Rotunda (desktop right-of-centre framing)
-        new THREE.Vector3(-0.92, 1.62, -7.8), // 0.44 Departure ascent initiation
-        new THREE.Vector3(-0.24, 2.88, -11.4), // 0.54 Clear front relic (z = -11.9, max y ~ 2.2)
-        new THREE.Vector3(0, 3.45, -15.5), // 0.59 Overhead vortex arc above core (0, 1.35, -15.5)
-        new THREE.Vector3(0, 2.05, -26.5), // 0.65 Clear rear pedestal, descend into Chamber 02
-        new THREE.Vector3(0, 1.65, -28.8), // 0.70 Inner Sanctum Dwell
-        new THREE.Vector3(0, 1.56, -37.5), // 0.84 Transition into Eye
-        new THREE.Vector3(0, 1.5, -45.5), // 1.00 Eye of the Singularity
+        new THREE.Vector3(-1.2, 1.45, -6.8), // 0.35 Rotunda
+        new THREE.Vector3(-1.55, 1.65, -9.2), // 0.48 Swing left clear of front pedestal
+        new THREE.Vector3(-1.15, 1.75, -12.6), // 0.56 Plunge arc toward center core
+        new THREE.Vector3(0, 1.35, -15.4), // 0.60 Dead-center Quantum Event Horizon
       ],
       false,
       'centripetal',
     );
 
-    const desktopLookCurve = new THREE.CatmullRomCurve3(
+    const realmADesktopLook = new THREE.CatmullRomCurve3(
       [
         new THREE.Vector3(0, 1.45, 4.0),
         new THREE.Vector3(0, 1.35, -9.0),
         new THREE.Vector3(-0.05, 1.15, -14.8),
-        new THREE.Vector3(-0.02, 1.24, -15.2),
-        new THREE.Vector3(0, 1.35, -15.8), // 0.54 Angle down into central vortex (0, 1.35, -15.5)
-        new THREE.Vector3(0, 1.25, -20.5), // 0.59 Overhead pitch down (avoids gimbal singularity)
-        new THREE.Vector3(0, 1.45, -40.0), // 0.65 Lift forward toward Chamber 02 horizon
-        new THREE.Vector3(0, 1.5, -42.0), // 0.70 Inner Sanctum lookAt target
-        new THREE.Vector3(0, 1.48, -51.0),
-        new THREE.Vector3(0, 1.5, -53.5),
+        new THREE.Vector3(-0.15, 1.28, -15.2),
+        new THREE.Vector3(0, 1.35, -15.5),
+        new THREE.Vector3(0, 1.35, -21.0),
       ],
       false,
       'centripetal',
     );
 
-    const mobilePosCurve = new THREE.CatmullRomCurve3(
+    const realmAMobilePos = new THREE.CatmullRomCurve3(
       [
         new THREE.Vector3(0, 1.35, 14.5),
         new THREE.Vector3(0, 1.35, 2.0),
-        new THREE.Vector3(0, 0.92, -5.8), // 0.36 Rotunda (mobile upper-45% relic framing)
-        new THREE.Vector3(0, 1.22, -7.2), // 0.44 Departure ascent initiation
-        new THREE.Vector3(0, 2.82, -11.4), // 0.54 Clear front relic
-        new THREE.Vector3(0, 3.45, -15.5), // 0.59 Overhead vortex peak
-        new THREE.Vector3(0, 2.05, -26.5), // 0.65 Clear rear pedestal
-        new THREE.Vector3(0, 1.65, -28.8), // 0.70 Inner Sanctum Dwell
-        new THREE.Vector3(0, 1.56, -37.5),
-        new THREE.Vector3(0, 1.5, -45.5),
+        new THREE.Vector3(0, 0.92, -5.8), // 0.35 Rotunda mobile upper framing
+        new THREE.Vector3(-0.9, 1.55, -8.8), // 0.48 Clear front pedestal cleanly
+        new THREE.Vector3(-0.75, 1.68, -12.4),
+        new THREE.Vector3(0, 1.35, -15.4), // 0.60 Dead-center Quantum Event Horizon
       ],
       false,
       'centripetal',
     );
 
-    const mobileLookCurve = new THREE.CatmullRomCurve3(
+    const realmAMobileLook = new THREE.CatmullRomCurve3(
       [
         new THREE.Vector3(0, 1.45, 4.0),
         new THREE.Vector3(0, 1.35, -9.0),
         new THREE.Vector3(0, 0.32, -14.8),
-        new THREE.Vector3(0, 0.72, -15.2),
-        new THREE.Vector3(0, 1.35, -15.8),
-        new THREE.Vector3(0, 1.25, -20.5),
-        new THREE.Vector3(0, 1.45, -40.0),
-        new THREE.Vector3(0, 1.5, -42.0),
-        new THREE.Vector3(0, 1.48, -51.0),
-        new THREE.Vector3(0, 1.5, -53.5),
+        new THREE.Vector3(0, 1.25, -15.2),
+        new THREE.Vector3(0, 1.35, -15.5),
+        new THREE.Vector3(0, 1.35, -21.0),
       ],
       false,
       'centripetal',
     );
 
-    const remapper = buildMonotoneRemapper(RAIL_T_KNOTS);
+    const realmBDesktopPos = new THREE.CatmullRomCurve3(
+      [
+        new THREE.Vector3(0, 1.55, 11.5), // 0.60 Portal emergence into Quantum Dimension
+        new THREE.Vector3(0, 1.45, 8.8), // 0.66 Deceleration
+        new THREE.Vector3(0, 1.4, 7.8), // 0.72 Quantum Field Dwell
+        new THREE.Vector3(0, 0.95, 6.2), // 0.86 Approach Contact Realm
+        new THREE.Vector3(0, 0.55, 4.8), // 1.00 Contact Realm (core framed right 52%)
+      ],
+      false,
+      'centripetal',
+    );
+
+    const realmBDesktopLook = new THREE.CatmullRomCurve3(
+      [
+        new THREE.Vector3(0.2, 0.65, -1.5),
+        new THREE.Vector3(0.35, 0.45, -1.5),
+        new THREE.Vector3(0.45, 0.35, -1.5),
+        new THREE.Vector3(0.55, 0.28, -1.5),
+        new THREE.Vector3(0.65, 0.25, -1.5),
+      ],
+      false,
+      'centripetal',
+    );
+
+    const realmBMobilePos = new THREE.CatmullRomCurve3(
+      [
+        new THREE.Vector3(0, 1.55, 11.5),
+        new THREE.Vector3(0, 1.45, 8.8),
+        new THREE.Vector3(0, 1.4, 7.8),
+        new THREE.Vector3(0, 0.95, 6.2),
+        new THREE.Vector3(0, 0.62, 5.4), // 1.00 Mobile upper-42% Quantum Core framing
+      ],
+      false,
+      'centripetal',
+    );
+
+    const realmBMobileLook = new THREE.CatmullRomCurve3(
+      [
+        new THREE.Vector3(0, 0.65, -2.5),
+        new THREE.Vector3(0, 0.68, -2.5),
+        new THREE.Vector3(0, 0.7, -2.5),
+        new THREE.Vector3(0, 0.68, -2.5),
+        new THREE.Vector3(0, 0.65, -2.5),
+      ],
+      false,
+      'centripetal',
+    );
 
     return {
-      desktopPosCurve,
-      desktopLookCurve,
-      mobilePosCurve,
-      mobileLookCurve,
-      remapper,
+      realmADesktopPos,
+      realmADesktopLook,
+      realmAMobilePos,
+      realmAMobileLook,
+      realmBDesktopPos,
+      realmBDesktopLook,
+      realmBMobilePos,
+      realmBMobileLook,
+      remapA: buildMonotoneRemapper(REALM_A_KNOTS),
+      remapB: buildMonotoneRemapper(REALM_B_KNOTS),
     };
   }, []);
 
@@ -249,7 +284,6 @@ export function CameraRail() {
     const dt = Math.min(delta, 0.05);
     const reduced = prefersReducedMotionRef.current;
 
-    // Sample FPS every 0.4s without triggering React state updates
     fpsFramesRef.current += 1;
     fpsElapsedRef.current += delta;
     if (fpsElapsedRef.current >= 0.4) {
@@ -260,20 +294,38 @@ export function CameraRail() {
 
     const desktopWeight = smoothstep(768, 1024, size.width);
     const eased = sanctuaryStore.easedProgress;
-    const u = remapRailParameter(eased, rails.remapper);
+    const isInspecting = sanctuaryStore.inspectedProjectId !== null;
 
-    rails.desktopPosCurve.getPoint(u, scratch.posDesktop);
-    rails.mobilePosCurve.getPoint(u, scratch.posMobile);
-    rails.desktopLookCurve.getPoint(u, scratch.lookDesktop);
-    rails.mobileLookCurve.getPoint(u, scratch.lookMobile);
+    // Resolve active realm (Macro Inspection always stays inside Realm A Rotunda)
+    const nextRealm: RealmId = !isInspecting && eased >= PORTAL_THRESHOLD ? 'quantum' : 'sanctuary';
+    setActiveRealm(nextRealm);
+
+    if (nextRealm === 'sanctuary') {
+      const u = remapRailParameter(eased, rails.remapA);
+      rails.realmADesktopPos.getPoint(u, scratch.posDesktop);
+      rails.realmAMobilePos.getPoint(u, scratch.posMobile);
+      rails.realmADesktopLook.getPoint(u, scratch.lookDesktop);
+      rails.realmAMobileLook.getPoint(u, scratch.lookMobile);
+    } else {
+      const u = remapRailParameter(eased, rails.remapB);
+      rails.realmBDesktopPos.getPoint(u, scratch.posDesktop);
+      rails.realmBMobilePos.getPoint(u, scratch.posMobile);
+      rails.realmBDesktopLook.getPoint(u, scratch.lookDesktop);
+      rails.realmBMobileLook.getPoint(u, scratch.lookMobile);
+    }
 
     scratch.targetPos.lerpVectors(scratch.posMobile, scratch.posDesktop, desktopWeight);
     scratch.targetLook.lerpVectors(scratch.lookMobile, scratch.lookDesktop, desktopWeight);
 
-    // Singularity Breach intensity (smooth bell peaking at 1.0 at easedProgress = 0.59)
-    const isInspecting = sanctuaryStore.inspectedProjectId !== null;
-    const diveIntensity = reduced || isInspecting ? 0 : computeBreachBell(eased);
-    sanctuaryStore.diveIntensity = diveIntensity;
+    // Compute Quantum Breach telemetry (peaking cleanly at exact t = 0.60)
+    const breachIntensity =
+      reduced || isInspecting ? 0 : computeAsymmetricBell(eased, 0.52, PORTAL_THRESHOLD, 0.65);
+    const breachFlash =
+      reduced || isInspecting ? 0 : computeAsymmetricBell(eased, 0.575, PORTAL_THRESHOLD, 0.625);
+
+    sanctuaryStore.breachIntensity = breachIntensity;
+    sanctuaryStore.breachFlash = breachFlash;
+    sanctuaryStore.diveIntensity = breachIntensity;
 
     // Spatial Macro Inspection Camera Dive when inspectedProjectId is active
     const targetInspect = isInspecting ? 1 : 0;
@@ -291,7 +343,7 @@ export function CameraRail() {
       scratch.targetLook.lerp(scratch.inspectLook, inspectDiveRef.current);
     }
 
-    // Subtle cursor parallax (zeroed under prefers-reduced-motion, softened during inspection)
+    // Cursor parallax
     const pointerLambda = reduced ? 24 : 4.2;
     const rawPx = reduced ? 0 : THREE.MathUtils.clamp(sanctuaryStore.pointer.x, -1, 1);
     const rawPy = reduced ? 0 : THREE.MathUtils.clamp(sanctuaryStore.pointer.y, -1, 1);
@@ -316,11 +368,16 @@ export function CameraRail() {
     scratch.targetLook.x += dampedPointerRef.current.x * 0.14 * parallaxStrength;
     scratch.targetLook.y += dampedPointerRef.current.y * 0.07 * parallaxStrength;
 
-    if (!initializedRef.current) {
+    const didRealmPortalFlip = initializedRef.current && nextRealm !== prevRealmRef.current;
+    prevRealmRef.current = nextRealm;
+
+    if (!initializedRef.current || didRealmPortalFlip) {
+      // Bypass damping for 1 frame on initial mount or exact t = 0.60 portal transition
       initializedRef.current = true;
       dampedPosRef.current.copy(scratch.targetPos);
       dampedLookRef.current.copy(scratch.targetLook);
       prevRailXRef.current = scratch.targetPos.x;
+      dampedBankRef.current = 0;
     } else {
       const railLambda = reduced ? 24 : 9.5;
       dampedPosRef.current.x = THREE.MathUtils.damp(
@@ -360,21 +417,20 @@ export function CameraRail() {
         railLambda,
         dt,
       );
-    }
 
-    // Restrained banking roll (+/- 2.0 deg max, eased off during macro inspection)
-    const lateralSpeed = dt > 0.0001 ? (dampedPosRef.current.x - prevRailXRef.current) / dt : 0;
-    prevRailXRef.current = dampedPosRef.current.x;
-    const desiredBank =
-      reduced || inspectDiveRef.current > 0.2
-        ? 0
-        : THREE.MathUtils.clamp(-lateralSpeed * 0.012, -MAX_BANK_RAD, MAX_BANK_RAD);
-    dampedBankRef.current = THREE.MathUtils.damp(
-      dampedBankRef.current,
-      desiredBank,
-      reduced ? 24 : 5.0,
-      dt,
-    );
+      const lateralSpeed = dt > 0.0001 ? (dampedPosRef.current.x - prevRailXRef.current) / dt : 0;
+      prevRailXRef.current = dampedPosRef.current.x;
+      const desiredBank =
+        reduced || inspectDiveRef.current > 0.2
+          ? 0
+          : THREE.MathUtils.clamp(-lateralSpeed * 0.012, -MAX_BANK_RAD, MAX_BANK_RAD);
+      dampedBankRef.current = THREE.MathUtils.damp(
+        dampedBankRef.current,
+        desiredBank,
+        reduced ? 24 : 5.0,
+        dt,
+      );
+    }
 
     camera.position.copy(dampedPosRef.current);
     camera.lookAt(dampedLookRef.current);
@@ -383,15 +439,18 @@ export function CameraRail() {
     }
 
     if (camera instanceof THREE.PerspectiveCamera) {
-      const postBreachWeight = smoothstep(BREACH_START, BREACH_END, eased);
-      const desktopRestFov = THREE.MathUtils.lerp(42, 44, postBreachWeight);
-      const desktopRailFov = THREE.MathUtils.lerp(desktopRestFov, 54, diveIntensity);
-      const mobileRailFov = THREE.MathUtils.lerp(52, 60, diveIntensity);
+      const baseDesktopFov = nextRealm === 'quantum' ? 44 : 42;
+      const baseMobileFov = 52;
+      const desktopRailFov = THREE.MathUtils.lerp(baseDesktopFov, 66, breachIntensity);
+      const mobileRailFov = THREE.MathUtils.lerp(baseMobileFov, 68, breachIntensity);
       const railFov = THREE.MathUtils.lerp(mobileRailFov, desktopRailFov, desktopWeight);
 
       const inspectFov = THREE.MathUtils.lerp(58, 40, desktopWeight);
       const targetFov = THREE.MathUtils.lerp(railFov, inspectFov, inspectDiveRef.current);
-      const nextFov = THREE.MathUtils.damp(camera.fov, targetFov, reduced ? 24 : 9.5, dt);
+      const nextFov = didRealmPortalFlip
+        ? targetFov
+        : THREE.MathUtils.damp(camera.fov, targetFov, reduced ? 24 : 9.5, dt);
+
       if (Math.abs(camera.fov - nextFov) > 0.02) {
         camera.fov = nextFov;
         camera.updateProjectionMatrix();

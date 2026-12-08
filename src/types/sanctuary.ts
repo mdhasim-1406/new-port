@@ -4,6 +4,8 @@ export type ChamberId = 'threshold' | 'rotunda' | 'horizon' | 'clearing';
 export type ChamberIndex = 0 | 1 | 2 | 3;
 export type ProjectIndex = 0 | 1 | 2 | 3;
 export type FinaleShapeIndex = 0 | 1 | 2;
+export type RealmId = 'sanctuary' | 'quantum';
+export type ContactActionId = 'email' | 'github' | 'linkedin' | 'resume' | 'return';
 
 export interface ChamberBand {
   id: ChamberId;
@@ -21,6 +23,9 @@ export interface SanctuaryStoreState {
   easedProgress: number;
   velocity: number;
   diveIntensity: number;
+  breachIntensity: number;
+  breachFlash: number;
+  activeRealm: RealmId;
   activeChamber: ChamberIndex;
   activeProjectIndex: ProjectIndex;
   rotundaAngle: number;
@@ -32,6 +37,8 @@ export interface SanctuaryStoreState {
   selectedProjectId: ProjectId | null;
   inspectedProjectId: ProjectId | null;
   finaleShapeIndex: FinaleShapeIndex;
+  hoveredContactAction: ContactActionId | null;
+  quantumCollapseTime: number;
   isIndexOpen: boolean;
   fps: number;
 }

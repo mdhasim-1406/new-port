@@ -347,7 +347,14 @@ export function RelicRotunda() {
       snapTargetRef.current !== null
         ? snapTargetRef.current
         : Math.round(angleRef.current / HALF_PI) * HALF_PI;
-    snapTargetRef.current = baseAngle - delta * HALF_PI;
+    const nextSnapAngle = baseAngle - delta * HALF_PI;
+    snapTargetRef.current = nextSnapAngle;
+    const nextSlot = Math.round(-nextSnapAngle / HALF_PI);
+    const nextIdx = ((((nextSlot % 4) + 4) % 4) as ProjectIndex);
+    if (lastActiveIndexRef.current !== nextIdx) {
+      lastActiveIndexRef.current = nextIdx;
+      setActiveProjectIndex(nextIdx);
+    }
   }, []);
 
   useEffect(() => {
@@ -447,6 +454,11 @@ export function RelicRotunda() {
               }
             }
             snapTargetRef.current = snapIdx * HALF_PI;
+            const snappedProject = ((((Math.round(-snapIdx) % 4) + 4) % 4) as ProjectIndex);
+            if (lastActiveIndexRef.current !== snappedProject) {
+              lastActiveIndexRef.current = snappedProject;
+              setActiveProjectIndex(snappedProject);
+            }
           }
         }
       } else if (
@@ -715,7 +727,7 @@ export function RelicRotunda() {
         bestIdx = idx;
       }
     }
-    if (bestCos > 0.72 && bestIdx !== lastActiveIndexRef.current) {
+    if (snapTargetRef.current === null && bestCos > 0.72 && bestIdx !== lastActiveIndexRef.current) {
       lastActiveIndexRef.current = bestIdx;
       setActiveProjectIndex(bestIdx);
     }

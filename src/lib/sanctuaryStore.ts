@@ -2,9 +2,11 @@ import { PROJECTS } from '../data/portfolio';
 import type {
   ChamberBand,
   ChamberIndex,
+  ContactActionId,
   FinaleShapeIndex,
   ProjectId,
   ProjectIndex,
+  RealmId,
   SanctuaryStoreState,
 } from '../types/sanctuary';
 
@@ -28,7 +30,7 @@ export const CHAMBER_BANDS: readonly ChamberBand[] = [
     label: '00 / THRESHOLD',
     title: 'Threshold',
     start: 0.0,
-    end: 0.18,
+    end: 0.17,
     dwellCenter: 0.0,
   },
   {
@@ -37,27 +39,27 @@ export const CHAMBER_BANDS: readonly ChamberBand[] = [
     code: '01',
     label: '01 / ROTUNDA',
     title: 'Exhibition Rotunda',
-    start: 0.18,
-    end: 0.54,
-    dwellCenter: 0.36,
+    start: 0.17,
+    end: 0.52,
+    dwellCenter: 0.35,
   },
   {
     id: 'horizon',
     index: 2,
     code: '02',
-    label: '02 / INNER SANCTUM',
-    title: 'Inner Sanctum',
-    start: 0.54,
-    end: 0.78,
-    dwellCenter: 0.68,
+    label: '02 / QUANTUM FIELD',
+    title: 'Quantum Field',
+    start: 0.52,
+    end: 0.82,
+    dwellCenter: 0.72,
   },
   {
     id: 'clearing',
     index: 3,
     code: '03',
-    label: '03 / SINGULARITY CORE',
-    title: 'Singularity Core',
-    start: 0.78,
+    label: '03 / CONTACT REALM',
+    title: 'Contact Realm',
+    start: 0.82,
     end: 1.0,
     dwellCenter: 1.0,
   },
@@ -68,6 +70,9 @@ export const sanctuaryStore: SanctuaryStoreState = {
   easedProgress: 0,
   velocity: 0,
   diveIntensity: 0,
+  breachIntensity: 0,
+  breachFlash: 0,
+  activeRealm: 'sanctuary',
   activeChamber: 0,
   activeProjectIndex: 0,
   rotundaAngle: 0,
@@ -79,6 +84,8 @@ export const sanctuaryStore: SanctuaryStoreState = {
   selectedProjectId: null,
   inspectedProjectId: null,
   finaleShapeIndex: 0,
+  hoveredContactAction: null,
+  quantumCollapseTime: 0,
   isIndexOpen: false,
   fps: 60,
 };
@@ -271,9 +278,23 @@ export function openProjectByIndex(index: ProjectIndex): void {
 export function cycleFinaleShape(): void {
   const next = (((sanctuaryStore.finaleShapeIndex + 1) % 3) as FinaleShapeIndex);
   sanctuaryStore.finaleShapeIndex = next;
+  sanctuaryStore.quantumCollapseTime = performance.now();
   for (const listener of finaleShapeListeners) {
     listener(next);
   }
+}
+
+export function setHoveredContactAction(action: ContactActionId | null): void {
+  sanctuaryStore.hoveredContactAction = action;
+}
+
+export function triggerQuantumCollapse(): void {
+  sanctuaryStore.quantumCollapseTime = performance.now();
+  cycleFinaleShape();
+}
+
+export function setActiveRealm(realm: RealmId): void {
+  sanctuaryStore.activeRealm = realm;
 }
 
 export function subscribeFinaleShapeIndex(

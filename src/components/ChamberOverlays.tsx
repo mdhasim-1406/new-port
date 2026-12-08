@@ -7,6 +7,7 @@ import {
   focusRotundaIndex,
   openProjectByIndex,
   sanctuaryStore,
+  setHoveredContactAction,
   stepRotunda,
   subscribeActiveChamber,
   subscribeActiveProjectIndex,
@@ -14,6 +15,7 @@ import {
   subscribeInspectedProject,
   subscribeRotundaHovered,
   subscribeRotundaInteracted,
+  triggerQuantumCollapse,
 } from '../lib/sanctuaryStore';
 import type { ChamberIndex, ProjectId, ProjectIndex } from '../types/sanctuary';
 import { CopyEmailButton } from './CopyEmailButton';
@@ -251,22 +253,22 @@ function RotundaPlaqueChamber({
   );
 }
 
-function InnerSanctumChamber({ prefersReducedMotion }: { prefersReducedMotion: boolean }) {
+function QuantumFieldChamber({ prefersReducedMotion }: { prefersReducedMotion: boolean }) {
   return (
     <motion.section
       key="chamber-02"
-      aria-label="Inner Sanctum"
+      aria-label="Quantum Field"
       initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
       animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
       exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
       className="pointer-events-none relative h-full w-full"
     >
-      {/* Positioned in the upper field above the warm Inner Sanctum rings with gentle radial contrast mist */}
-      <div className="fixed inset-x-0 top-[9%] mx-auto w-full max-w-[820px] bg-[radial-gradient(ellipse_74%_70%_at_50%_48%,rgba(16,19,18,0.62)_0%,rgba(16,19,18,0.28)_64%,rgba(16,19,18,0)_100%)] px-[var(--gutter)] py-6 [text-shadow:0_2px_20px_rgba(16,19,18,0.95)] md:top-[12%]">
+      {/* Positioned cleanly above the standing-wave horizon with gentle radial contrast mist */}
+      <div className="fixed inset-x-0 top-[9%] mx-auto w-full max-w-[820px] bg-[radial-gradient(ellipse_74%_70%_at_50%_48%,rgba(8,12,16,0.68)_0%,rgba(8,12,16,0.3)_64%,rgba(8,12,16,0)_100%)] px-[var(--gutter)] py-6 [text-shadow:0_2px_20px_rgba(8,12,16,0.95)] md:top-[12%]">
         <div className="flex items-center justify-between border-b border-[var(--hairline)] pb-2.5">
           <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--signal-brass)] sm:text-[11px]">
-            02 / INNER SANCTUM · CAPABILITIES &amp; DISCIPLINE
+            02 / QUANTUM FIELD · CAPABILITIES &amp; DISCIPLINE
           </span>
           <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-primary)]/70 sm:inline">
             PRODUCTION ARCHITECTURE
@@ -322,37 +324,68 @@ function InnerSanctumChamber({ prefersReducedMotion }: { prefersReducedMotion: b
   );
 }
 
-function SingularityCoreChamber({ prefersReducedMotion }: { prefersReducedMotion: boolean }) {
+function ContactRealmChamber({ prefersReducedMotion }: { prefersReducedMotion: boolean }) {
+  const [signalCopied, setSignalCopied] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      setHoveredContactAction(null);
+    };
+  }, []);
+
+  const handleCopyEmailCollapse = () => {
+    triggerQuantumCollapse();
+    setSignalCopied(true);
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = window.setTimeout(() => {
+      setSignalCopied(false);
+    }, 2400);
+  };
+
   return (
     <motion.section
       key="chamber-03"
-      aria-label="Singularity Core"
+      aria-label="Contact Realm"
       initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
       animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
       exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
-      className="pointer-events-none relative flex h-full w-full items-center justify-center px-[var(--gutter)]"
+      className="pointer-events-none relative flex h-full w-full flex-col justify-end px-[var(--gutter)] pb-14 md:justify-center md:pb-0"
     >
-      <div className="mx-auto flex w-full max-w-[660px] flex-col items-center bg-[radial-gradient(ellipse_60%_56%_at_50%_50%,rgba(16,19,18,0.68)_0%,rgba(16,19,18,0.28)_64%,rgba(16,19,18,0)_100%)] px-6 py-10 text-center [text-shadow:0_2px_20px_rgba(16,19,18,0.9)]">
+      <div className="mx-auto flex w-full max-w-[520px] flex-col items-center bg-[radial-gradient(ellipse_68%_60%_at_50%_50%,rgba(8,12,16,0.72)_0%,rgba(8,12,16,0.3)_64%,rgba(8,12,16,0)_100%)] px-4 py-5 text-center [text-shadow:0_2px_20px_rgba(8,12,16,0.92)] md:mx-0 md:w-[46%] md:items-start md:px-0 md:py-8 md:text-left">
         <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--signal-brass)] sm:text-[11px]">
-          03 / SINGULARITY CORE · {PROFILE.location.toUpperCase()}
+          03 / CONTACT REALM · {PROFILE.location.toUpperCase()}
         </p>
 
-        <h2 className="mt-5 font-sans text-[clamp(1.75rem,3.6vw,2.85rem)] font-medium leading-[1.1] tracking-[-0.03em] text-[var(--ink-primary)]">
+        <h2 className="mt-4 font-sans text-[clamp(1.5rem,3.3vw,2.7rem)] font-medium leading-[1.1] tracking-[-0.03em] text-[var(--ink-primary)] md:mt-5">
           Available for AI Engineering &amp; Full-Stack Software Engineering roles.
         </h2>
 
-        <p className="mt-4 font-mono text-[11px] tracking-[0.06em] text-[var(--ink-muted)]">
+        <p className="mt-3 font-mono text-[11px] tracking-[0.06em] text-[var(--ink-muted)] md:mt-4">
           {PROFILE.email}
         </p>
 
-        <div className="pointer-events-auto mt-7 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-          <CopyEmailButton email={PROFILE.email} variant="primary" />
+        <div className="pointer-events-auto mt-5 flex flex-wrap items-center justify-center gap-2.5 md:mt-7 md:justify-start sm:gap-3">
+          <div
+            onMouseEnter={() => setHoveredContactAction('email')}
+            onMouseLeave={() => setHoveredContactAction(null)}
+            onClick={handleCopyEmailCollapse}
+          >
+            <CopyEmailButton email={PROFILE.email} variant="primary" />
+          </div>
 
           <a
             href={PROFILE.githubUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onMouseEnter={() => setHoveredContactAction('github')}
+            onMouseLeave={() => setHoveredContactAction(null)}
             className="inline-flex items-center gap-1.5 border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)]"
           >
             <span>GITHUB</span>
@@ -363,6 +396,8 @@ function SingularityCoreChamber({ prefersReducedMotion }: { prefersReducedMotion
             href={PROFILE.linkedinUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onMouseEnter={() => setHoveredContactAction('linkedin')}
+            onMouseLeave={() => setHoveredContactAction(null)}
             className="inline-flex items-center gap-1.5 border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)]"
           >
             <span>LINKEDIN</span>
@@ -373,6 +408,8 @@ function SingularityCoreChamber({ prefersReducedMotion }: { prefersReducedMotion
             href={PROFILE.resumeUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onMouseEnter={() => setHoveredContactAction('resume')}
+            onMouseLeave={() => setHoveredContactAction(null)}
             className="inline-flex items-center gap-1.5 border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)]"
           >
             <span>RÉSUMÉ</span>
@@ -380,10 +417,23 @@ function SingularityCoreChamber({ prefersReducedMotion }: { prefersReducedMotion
           </a>
         </div>
 
+        <div className="mt-4 flex min-h-[18px] items-center">
+          {signalCopied && (
+            <span
+              role="status"
+              className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#38BDF8]"
+            >
+              SIGNAL COPIED ✓
+            </span>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={() => flyToChamber(0)}
-          className="pointer-events-auto mt-10 cursor-pointer border-b border-[var(--hairline)] pb-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--ink-muted)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-brass)] sm:text-[11px]"
+          onMouseEnter={() => setHoveredContactAction('return')}
+          onMouseLeave={() => setHoveredContactAction(null)}
+          className="pointer-events-auto mt-5 cursor-pointer border-b border-[var(--hairline)] pb-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--ink-muted)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-brass)] md:mt-7 sm:text-[11px]"
         >
           RETURN TO THRESHOLD ↑
         </button>
@@ -391,9 +441,9 @@ function SingularityCoreChamber({ prefersReducedMotion }: { prefersReducedMotion
         <button
           type="button"
           onClick={() => cycleFinaleShape()}
-          className="pointer-events-auto mt-4 cursor-pointer font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--ink-muted)]/80 transition-colors duration-200 hover:text-[var(--ink-primary)] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-brass)] sm:text-[10px]"
+          className="pointer-events-auto mt-3 cursor-pointer font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--ink-muted)]/80 transition-colors duration-200 hover:text-[var(--ink-primary)] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-brass)] sm:text-[10px]"
         >
-          MOVE CURSOR TO DISTURB · CLICK TO MORPH
+          MOVE CURSOR TO DISTURB · CLICK TO COLLAPSE WAVE
         </button>
       </div>
     </motion.section>
@@ -420,8 +470,11 @@ export function ChamberOverlays() {
   const [isIndexOpen, setIsIndexOpenState] = useState<boolean>(
     () => sanctuaryStore.isIndexOpen,
   );
-  const [innerSanctumReady, setInnerSanctumReady] = useState<boolean>(
-    () => sanctuaryStore.easedProgress >= 0.63,
+  const [quantumFieldReady, setQuantumFieldReady] = useState<boolean>(
+    () => sanctuaryStore.easedProgress >= 0.64,
+  );
+  const [transitionSilenced, setTransitionSilenced] = useState<boolean>(
+    () => sanctuaryStore.easedProgress > 0.52 && sanctuaryStore.easedProgress < 0.64,
   );
 
   useEffect(() => {
@@ -440,30 +493,33 @@ export function ChamberOverlays() {
     };
   }, []);
 
-  // Strict transition silence: keep Act 02 overlay hidden during the 0.52..0.62 vortex arc
+  // Strict transition silence during the 0.52..0.64 Quantum Portal breach window
   useEffect(() => {
     let rafId = 0;
-    let lastReady = sanctuaryStore.easedProgress >= 0.63;
+    let lastReady = sanctuaryStore.easedProgress >= 0.64;
+    let lastSilenced =
+      sanctuaryStore.easedProgress > 0.52 && sanctuaryStore.easedProgress < 0.64;
 
     const watchThreshold = () => {
-      const nextReady = sanctuaryStore.easedProgress >= 0.63;
+      const p = sanctuaryStore.easedProgress;
+      const nextReady = p >= 0.64;
+      const nextSilenced = p > 0.52 && p < 0.64;
       if (nextReady !== lastReady) {
         lastReady = nextReady;
-        setInnerSanctumReady(nextReady);
+        setQuantumFieldReady(nextReady);
+      }
+      if (nextSilenced !== lastSilenced) {
+        lastSilenced = nextSilenced;
+        setTransitionSilenced(nextSilenced);
       }
       rafId = window.requestAnimationFrame(watchThreshold);
     };
 
-    if (activeChamber === 2) {
-      rafId = window.requestAnimationFrame(watchThreshold);
-    } else if (lastReady) {
-      rafId = window.requestAnimationFrame(() => setInnerSanctumReady(false));
-    }
-
+    rafId = window.requestAnimationFrame(watchThreshold);
     return () => window.cancelAnimationFrame(rafId);
-  }, [activeChamber]);
+  }, []);
 
-  const isOverlayHidden = inspectedProjectId !== null || isIndexOpen;
+  const isOverlayHidden = inspectedProjectId !== null || isIndexOpen || transitionSilenced;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20">
@@ -479,11 +535,11 @@ export function ChamberOverlays() {
             prefersReducedMotion={prefersReducedMotion}
           />
         )}
-        {!isOverlayHidden && activeChamber === 2 && innerSanctumReady && (
-          <InnerSanctumChamber prefersReducedMotion={prefersReducedMotion} />
+        {!isOverlayHidden && activeChamber === 2 && quantumFieldReady && (
+          <QuantumFieldChamber prefersReducedMotion={prefersReducedMotion} />
         )}
         {!isOverlayHidden && activeChamber === 3 && (
-          <SingularityCoreChamber prefersReducedMotion={prefersReducedMotion} />
+          <ContactRealmChamber prefersReducedMotion={prefersReducedMotion} />
         )}
       </AnimatePresence>
     </div>

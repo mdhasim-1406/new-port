@@ -57,38 +57,6 @@ const FRESNEL_FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-const FINGERPRINT_SCAN_VERTEX_SHADER = /* glsl */ `
-  varying vec2 vUv;
-
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const FINGERPRINT_SCAN_FRAGMENT_SHADER = /* glsl */ `
-  uniform sampler2D uMap;
-  uniform float uTime;
-  uniform float uIntensity;
-
-  varying vec2 vUv;
-
-  void main() {
-    vec4 tex = texture2D(uMap, vUv);
-    if (tex.a < 0.01) discard;
-
-    float scanPos = 0.5 + 0.42 * sin(uTime * 1.85);
-    float dist = abs(vUv.y - scanPos);
-    float beam = smoothstep(0.08, 0.0, dist);
-
-    vec3 baseCol = tex.rgb * (1.25 + 0.35 * uIntensity);
-    vec3 scanCol = vec3(1.0, 0.58, 0.68) * beam * 0.95;
-    float alpha = clamp(tex.a * (0.95 + 0.15 * uIntensity) + beam * tex.a * 0.3, 0.0, 1.0);
-
-    gl_FragColor = vec4(baseCol + scanCol, alpha);
-  }
-`;
-
 interface MountedAttachmentRig {
   disposables: Array<{ dispose: () => void }>;
   mountedGroups: Array<{ parent: THREE.Object3D; child: THREE.Object3D }>;
@@ -290,26 +258,15 @@ export function RelicAttachments({
     } else if (projectId === 'fraudshield') {
       const fpAnchor = clonedScene.getObjectByName('Anchor_Fingerprint');
       if (fpAnchor) {
-        const fpGeo = new THREE.PlaneGeometry(0.44, 0.44);
-        const fpMat = new THREE.ShaderMaterial({
-          uniforms: {
-            uMap: { value: textures.fraudshieldFingerprint },
-            uTime: { value: 0 },
-            uIntensity: { value: 1.0 },
-          },
-          vertexShader: FINGERPRINT_SCAN_VERTEX_SHADER,
-          fragmentShader: FINGERPRINT_SCAN_FRAGMENT_SHADER,
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          side: THREE.DoubleSide,
-          toneMapped: false,
-        });
-        const fpMesh = new THREE.Mesh(fpGeo, fpMat);
-        fpMesh.position.set(0, 0.02, 0.045);
-        fpMesh.renderOrder = 3;
-        rig.disposables.push(fpGeo, fpMat);
-        rig.fraudFingerprintMat = fpMat;
+        const fpMesh = createHologramPlane(
+          rig,
+          0.48,
+          0.58,
+          textures.fraudshieldFingerprint,
+          0.98,
+        );
+        fpMesh.position.set(0, 0.06, 0.08);
+        fpMesh.renderOrder = 8;
         mountToAnchor(rig, fpAnchor, fpMesh);
       }
 
@@ -321,13 +278,13 @@ export function RelicAttachments({
         cardKeys.forEach((key, idx) => {
           const pane = createHologramPlane(
             rig,
-            0.28,
-            0.28,
+            0.22,
+            0.22,
             textures.fraudshieldCards[key],
             0.93,
           );
           const angle = (idx * Math.PI) / 2;
-          pane.position.set(Math.cos(angle) * 0.62, 0, Math.sin(angle) * 0.62);
+          pane.position.set(Math.cos(angle) * 0.68, -0.14, Math.sin(angle) * 0.68);
           pane.rotation.y = -angle + Math.PI / 2;
           rig.fraudOrbitPanes.push(pane);
           orbitGroup.add(pane);
@@ -369,11 +326,14 @@ export function RelicAttachments({
       if (workflowAnchor) {
         const workflowCard = createHologramPlane(
           rig,
-          0.48,
-          0.48,
+          0.5,
+          0.5,
           textures.helpdeskWorkflow,
-          0.94,
+          0.96,
         );
+        workflowCard.position.set(0.06, 0.16, 0.18);
+        workflowCard.rotation.set(0, -0.18, 0);
+        workflowCard.renderOrder = 10;
         rig.helpdeskWorkflowCard = workflowCard;
         mountToAnchor(rig, workflowAnchor, workflowCard);
       }
@@ -465,12 +425,12 @@ export function RelicAttachments({
 
     // FraudShield orbiting telemetry panes & counter-rotating inclined torus rings
     if (rig.fraudOrbitPanes.length > 0) {
-      const radius = 0.62;
+      const radius = 0.68;
       rig.fraudOrbitPanes.forEach((pane, idx) => {
         const angle = (idx * Math.PI) / 2 + elapsed * 0.48;
         pane.position.set(
           Math.cos(angle) * radius,
-          Math.sin(elapsed * 1.4 + idx * 1.57) * 0.035,
+          -0.14 + Math.sin(elapsed * 1.4 + idx * 1.57) * 0.032,
           Math.sin(angle) * radius,
         );
         pane.rotation.y = -angle + Math.PI / 2;
@@ -485,8 +445,8 @@ export function RelicAttachments({
 
     // HelpDesk Pro floating workflow card
     if (rig.helpdeskWorkflowCard) {
-      rig.helpdeskWorkflowCard.position.y = Math.sin(elapsed * 1.45) * 0.024;
-      rig.helpdeskWorkflowCard.rotation.y = Math.sin(elapsed * 0.85) * 0.06;
+      rig.helpdeskWorkflowCard.position.y = 0.16 + Math.sin(elapsed * 1.45) * 0.022;
+      rig.helpdeskWorkflowCard.rotation.y = -0.18 + Math.sin(elapsed * 0.85) * 0.05;
     }
   });
 

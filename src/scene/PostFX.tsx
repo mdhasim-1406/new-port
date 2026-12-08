@@ -20,6 +20,8 @@ const BasaltPostShader = {
     uTime: { value: 0 },
     uVignetteStrength: { value: 0.4 },
     uVignetteColor: { value: new THREE.Color('#131110') },
+    uBreachWarp: { value: 0 },
+    uBreachFlash: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -34,6 +36,8 @@ const BasaltPostShader = {
     uniform float uTime;
     uniform float uVignetteStrength;
     uniform vec3 uVignetteColor;
+    uniform float uBreachWarp;
+    uniform float uBreachFlash;
 
     varying vec2 vUv;
 
@@ -46,20 +50,25 @@ const BasaltPostShader = {
     void main() {
       vec2 centered = vUv - 0.5;
       float radialDist = length(centered);
-      vec2 offset = centered * (uAberration * (0.45 + radialDist * 1.4));
+      vec2 warpedUv = vUv - centered * (uBreachWarp * 0.14 * (0.35 + radialDist));
+      float breachDispersion = uBreachWarp * 0.012 * (0.4 + radialDist * 1.3);
+      vec2 offset = centered * (uAberration * (0.45 + radialDist * 1.4)) + centered * breachDispersion;
 
-      float r = texture2D(tDiffuse, clamp(vUv + offset, 0.001, 0.999)).r;
-      vec4 baseSample = texture2D(tDiffuse, vUv);
-      float b = texture2D(tDiffuse, clamp(vUv - offset, 0.001, 0.999)).b;
+      float r = texture2D(tDiffuse, clamp(warpedUv + offset, 0.001, 0.999)).r;
+      vec4 baseSample = texture2D(tDiffuse, clamp(warpedUv, 0.001, 0.999));
+      float b = texture2D(tDiffuse, clamp(warpedUv - offset, 0.001, 0.999)).b;
       vec3 color = vec3(r, baseSample.g, b);
 
       // Subtle 1.8% anti-banding film grain in linear space
       float grain = (filmHash(gl_FragCoord.xy, uTime) - 0.5) * 0.018;
       color = max(color + grain * (0.35 + clamp(dot(color, vec3(0.333)), 0.0, 1.0)), 0.0);
 
-      // Warm edge vignette melting softly into deep obsidian
+      // Warm edge vignette melting softly into realm void
       float vig = smoothstep(0.46, 1.28, radialDist * 1.45) * uVignetteStrength;
       color = mix(color, uVignetteColor, vig);
+
+      // Event-horizon portal veil at t = 0.60 masking the instant realm swap
+      color = mix(color, vec3(0.92, 0.88, 0.80), clamp(uBreachFlash, 0.0, 1.0) * 0.92);
 
       gl_FragColor = vec4(color, baseSample.a);
     }
@@ -157,8 +166,12 @@ export function PostFX() {
       1,
     );
     const velocityCurve = speedNorm * speedNorm * (3 - 2 * speedNorm);
-    const diveBoost = THREE.MathUtils.clamp(sanctuaryStore.diveIntensity, 0, 1);
-    const combinedDrive = Math.min(1, Math.max(velocityCurve, diveBoost * 0.9));
+    const diveBoost = THREE.MathUtils.clamp(
+      Math.max(sanctuaryStore.diveIntensity, sanctuaryStore.breachIntensity),
+      0,
+      1,
+    );
+    const combinedDrive = Math.min(1, Math.max(velocityCurve, diveBoost * 0.95));
 
     const targetAberration = THREE.MathUtils.lerp(
       IDLE_ABERRATION,
@@ -177,6 +190,11 @@ export function PostFX() {
     const { uniforms } = pipeline.aberrationPass;
     uniforms.uAberration.value = dampedAberrationRef.current;
     uniforms.uTime.value = grainClockRef.current;
+    uniforms.uBreachWarp.value = sanctuaryStore.breachIntensity;
+    uniforms.uBreachFlash.value = sanctuaryStore.breachFlash;
+    uniforms.uVignetteColor.value.set(
+      sanctuaryStore.activeRealm === 'quantum' ? '#080C10' : '#131110',
+    );
 
     pipeline.renderPass.camera = camera;
     pipeline.composer.render(dt);

@@ -3,7 +3,6 @@ import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CameraRail } from './CameraRail';
 import { PostFX } from './PostFX';
-import { RelicRotunda } from './RelicRotunda';
 import { SanctuaryWorld } from './SanctuaryWorld';
 
 interface ErrorBoundaryProps {
@@ -117,7 +116,6 @@ export function SanctuaryCanvas() {
           <Suspense fallback={null}>
             <SanctuaryWorld />
             <CameraRail />
-            <RelicRotunda />
             <PostFX />
           </Suspense>
         </Canvas>
