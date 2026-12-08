@@ -8,9 +8,11 @@ interface DwellKnot {
  * C1 piecewise cubic Hermite knots mapping raw scroll progress (0..1)
  * to eased camera rail progress (0..1).
  *
- * Stage 6 Dual-Realm 2-Beat Dwell & Portal Timing (720vh spacer):
- * - 00 Threshold:          0.00 -> 0.00 (0.00-0.16)
- * - 01 Rotunda:            0.32 -> 0.32 (0.16-0.46, plateau 0.21-0.44 -> 0.295-0.355)
+ * Stage 6.1 Door-First Threshold & Dual-Realm 2-Beat Dwell Timing (720vh spacer):
+ * - 00-A Sealed Vault:     0.00 -> 0.00 (0.000-0.015 idle cursor-lit vault)
+ * - 00-B Door-First Unlock:0.015-> 0.09 (linear 1:1 unlock while camera stays in front!)
+ * - 00-C Clean Entry:      0.09 -> 0.165(glides through wide-open circular gate into Rotunda)
+ * - 01 Rotunda:            0.32 -> 0.32 (0.165-0.46, plateau 0.21-0.44 -> 0.295-0.355)
  * -    Quantum Breach:     0.52 -> 0.52 (0.46-0.54 Event Horizon, peak flash/swap at exact 0.52)
  * - 02-A Capabilities:     0.60 -> 0.60 (0.54-0.67 Waveguide Beat A dwell)
  * - 02-B Principles:       0.73 -> 0.73 (0.67-0.80 Waveguide Beat B + pylon parting)
@@ -20,9 +22,10 @@ interface DwellKnot {
  * with strictly positive slopes, guaranteeing C1 continuity and strict monotonicity.
  */
 export const DWELL_KNOTS: readonly DwellKnot[] = [
-  { x: 0.0, y: 0.0, m: 0.45 },
-  { x: 0.16, y: 0.24, m: 1.8 },
-  { x: 0.21, y: 0.295, m: 0.28 },
+  { x: 0.0, y: 0.0, m: 1.0 },
+  { x: 0.09, y: 0.09, m: 1.0 },
+  { x: 0.165, y: 0.23, m: 1.8 },
+  { x: 0.21, y: 0.295, m: 0.32 },
   { x: 0.32, y: 0.32, m: 0.22 },
   { x: 0.44, y: 0.355, m: 0.35 },
   { x: 0.48, y: 0.44, m: 2.0 },

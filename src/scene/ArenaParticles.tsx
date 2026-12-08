@@ -7,6 +7,7 @@ import { useReducedMotionRef } from './shaders/motionPreference';
 
 const ROTUNDA_CORE_COUNT = 1800;
 const ROTUNDA_CLOUD_COUNT = 1620;
+const BREACH_STREAK_COUNT = 160;
 
 function hashUnit(index: number, salt: number): number {
   const x = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453;
@@ -82,40 +83,19 @@ void main() {
     baseSize = mix(1.15, 1.95, seed);
   }
 
-  // Cohesive Z-axis quantum light-streak rush from 0.46 -> 0.52
+  // Pull Rotunda core inward cleanly & yield gracefully to the Z-axis streak tunnel during Breach
   float dive = clamp(uDiveIntensity, 0.0, 1.0);
   float warp = dive * dive * (3.0 - 2.0 * dive);
   if (warp > 0.0001) {
-    vec3 fromCore = worldPos - CORE_CENTER;
-    float xyLen = length(fromCore.xy);
-    vec2 xyDir = xyLen > 0.001
-      ? fromCore.xy / xyLen
-      : vec2(cos(seed * 6.2831), sin(seed * 6.2831));
-    vec2 xyPerp = vec2(-xyDir.y, xyDir.x);
-
-    float spiralAngle = warp * (1.1 + 0.9 * seed) + paramA * 6.2831;
-    vec2 rotatedDir = xyDir * cos(spiralAngle) + xyPerp * sin(spiralAngle);
-    float radialExpand = (1.6 + 5.2 * seed) * warp;
-    float streamZ = mix(
-      worldPos.z,
-      cameraPosition.z + mix(3.8, -11.5, fract(seed * 2.13 + uTime * 1.15)),
-      warp
-    );
-
-    worldPos.xy = mix(worldPos.xy, CORE_CENTER.xy + rotatedDir * (xyLen + radialExpand), warp);
-    worldPos.z = streamZ;
-
-    baseSize *= 1.0 + warp * 1.15;
-    lifeFade = mix(lifeFade, mix(0.24, 0.48, seed), warp);
+    vec3 focal = vec3(0.0, 1.42, -16.8);
+    worldPos = mix(worldPos, focal + (worldPos - CORE_CENTER) * 0.22, warp);
+    baseSize *= 1.0 - warp * 0.45;
+    lifeFade *= 1.0 - warp * 0.85;
   }
 
   vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
   float camDist = max(length(cameraPosition - worldPos), 0.1);
-  float nearFade = mix(
-    smoothstep(0.55, 1.85, camDist),
-    smoothstep(0.28, 1.15, camDist),
-    warp
-  );
+  float nearFade = smoothstep(0.55, 1.85, camDist);
 
   vAlpha = lifeFade * nearFade;
   vFogFactor = exp(-pow(camDist * 0.036, 2.0));
@@ -158,12 +138,8 @@ void main() {
     col = mix(uEmber, uBrass, ((vColorSeed - 0.82) / 0.18) * 0.35);
   }
 
-  // Cohesive warm-brass & ice-cyan energy streaks during Quantum Breach (zero RGB confetti)
-  vec3 breachBeamCol = mix(uBrass, uCyan, smoothstep(0.35, 0.72, vColorSeed));
-  col = mix(col, breachBeamCol, clamp(uDiveIntensity, 0.0, 1.0) * 0.9);
-
   float alpha = bokeh * vAlpha * vFogFactor;
-  gl_FragColor = vec4(col * (0.66 + 0.28 * bokeh + uDiveIntensity * 0.25), alpha);
+  gl_FragColor = vec4(col * (0.66 + 0.28 * bokeh), alpha);
 }
 `;
 
@@ -223,18 +199,46 @@ function buildRotundaCoreGeometry(): THREE.BufferGeometry {
   return geometry;
 }
 
+interface StreakSeed {
+  angle: number;
+  radius: number;
+  zOffset: number;
+  speed: number;
+  lengthWeight: number;
+  isCyan: boolean;
+}
+
 /**
- * GPU curl-noise Rotunda Singularity Core at (0, 1.35, -15.5):
- * 1,800 soft-bokeh particles + front-cradle filament with radial breach warp
- * driven by `sanctuaryStore.diveIntensity` and strict culling past `easedProgress > 0.70`.
+ * GPU curl-noise Rotunda Singularity Core at (0, 1.35, -15.5) + focal 160-filament
+ * Z-stretched brass/cyan light-streak tunnel during the Quantum Breach (`0.46..0.54`).
  */
 export function ArenaParticles() {
   const { viewport } = useThree();
   const reducedMotionRef = useReducedMotionRef();
   const elapsedRef = useRef(0);
   const corePointsRef = useRef<THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>>(null);
+  const coreMatRef = useRef<THREE.ShaderMaterial | null>(null);
+  const streakMeshRef = useRef<THREE.InstancedMesh>(null);
+  const streakMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const scratchDummyRef = useRef(new THREE.Object3D());
 
   const coreGeometry = useMemo(() => buildRotundaCoreGeometry(), []);
+  const streakGeometry = useMemo(() => new THREE.BoxGeometry(0.015, 0.015, 1.65), []);
+
+  const streakSeeds = useMemo<StreakSeed[]>(() => {
+    const items: StreakSeed[] = [];
+    for (let i = 0; i < BREACH_STREAK_COUNT; i++) {
+      items.push({
+        angle: hashUnit(i, 1.7) * Math.PI * 2,
+        radius: 0.72 + hashUnit(i, 3.1) * 2.75,
+        zOffset: hashUnit(i, 4.9),
+        speed: 0.95 + hashUnit(i, 6.3) * 1.15,
+        lengthWeight: 0.65 + hashUnit(i, 8.1) * 0.85,
+        isCyan: hashUnit(i, 9.7) > 0.42,
+      });
+    }
+    return items;
+  }, []);
 
   const coreMaterial = useMemo(
     () =>
@@ -257,32 +261,97 @@ export function ArenaParticles() {
     [],
   );
 
+  const streakMaterial = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      }),
+    [],
+  );
+
   useEffect(() => {
-    return () => {
-      coreGeometry.dispose();
-      coreMaterial.dispose();
-    };
-  }, [coreGeometry, coreMaterial]);
+    coreMatRef.current = coreMaterial;
+    streakMatRef.current = streakMaterial;
 
-  useFrame((_state, delta) => {
-    const corePoints = corePointsRef.current;
-    if (!corePoints) return;
-
-    const visible = sanctuaryStore.easedProgress < 0.52;
-    corePoints.visible = visible;
-    if (!visible) return;
-
-    const coreMat = corePoints.material;
-    coreMat.uniforms.uPixelRatio.value = Math.min(viewport.dpr || 1, 1.5);
-
-    if (reducedMotionRef.current) {
-      coreMat.uniforms.uDiveIntensity.value = 0;
-      return;
+    const mesh = streakMeshRef.current;
+    if (mesh) {
+      const cyan = new THREE.Color('#38BDF8');
+      const brass = new THREE.Color('#C69B6D');
+      for (let i = 0; i < streakSeeds.length; i++) {
+        mesh.setColorAt(i, streakSeeds[i].isCyan ? cyan : brass);
+      }
+      if (mesh.instanceColor) {
+        mesh.instanceColor.needsUpdate = true;
+      }
     }
 
-    elapsedRef.current += Math.min(delta, 0.05);
-    coreMat.uniforms.uTime.value = elapsedRef.current;
-    coreMat.uniforms.uDiveIntensity.value = sanctuaryStore.breachIntensity;
+    return () => {
+      coreGeometry.dispose();
+      streakGeometry.dispose();
+      coreMaterial.dispose();
+      streakMaterial.dispose();
+    };
+  }, [coreGeometry, coreMaterial, streakGeometry, streakMaterial, streakSeeds]);
+
+  useFrame((state, delta) => {
+    const eased = sanctuaryStore.easedProgress;
+    const breach = sanctuaryStore.breachIntensity;
+    const dt = Math.min(delta, 0.05);
+
+    if (!reducedMotionRef.current) {
+      elapsedRef.current += dt;
+    }
+
+    const corePoints = corePointsRef.current;
+    const coreMat = coreMatRef.current;
+    if (corePoints && coreMat) {
+      const coreVisible = eased < 0.54;
+      corePoints.visible = coreVisible;
+      if (coreVisible) {
+        coreMat.uniforms.uPixelRatio.value = Math.min(viewport.dpr || 1, 1.5);
+        coreMat.uniforms.uTime.value = elapsedRef.current;
+        coreMat.uniforms.uDiveIntensity.value = reducedMotionRef.current ? 0 : breach;
+      }
+    }
+
+    // Cohesive 160-filament Z-stretched brass/cyan streak tunnel during active Breach window
+    const streakMesh = streakMeshRef.current;
+    const streakMat = streakMatRef.current;
+    if (streakMesh && streakMat) {
+      const streakActive =
+        !reducedMotionRef.current && breach > 0.05 && eased < 0.54;
+      streakMesh.visible = streakActive;
+
+      if (streakActive) {
+        Reflect.set(streakMat, 'opacity', THREE.MathUtils.clamp(breach * 0.72, 0, 0.72));
+        const cam = state.camera.position;
+        const dummy = scratchDummyRef.current;
+        const zStretch = 0.75 + breach * 2.25;
+        const span = 15.0;
+
+        for (let i = 0; i < streakSeeds.length; i++) {
+          const s = streakSeeds[i];
+          const spiral = s.angle + elapsedRef.current * 0.25 + breach * 0.45;
+          const r = s.radius * (1.0 - breach * 0.16);
+          const travel = (s.zOffset + elapsedRef.current * s.speed * (0.8 + breach * 1.4)) % 1;
+          const z = cam.z - span + travel * (span + 2.5);
+
+          dummy.position.set(
+            cam.x * 0.65 + Math.cos(spiral) * r,
+            cam.y + Math.sin(spiral) * r * 0.78,
+            z,
+          );
+          dummy.scale.set(1.0, 1.0, s.lengthWeight * zStretch);
+          dummy.updateMatrix();
+          streakMesh.setMatrixAt(i, dummy.matrix);
+        }
+        streakMesh.instanceMatrix.needsUpdate = true;
+      }
+    }
   });
 
   return (
@@ -294,6 +363,14 @@ export function ArenaParticles() {
         material={coreMaterial}
         frustumCulled={false}
         renderOrder={3}
+      />
+      <instancedMesh
+        ref={streakMeshRef}
+        name="breach-streak-tunnel"
+        args={[streakGeometry, streakMaterial, BREACH_STREAK_COUNT]}
+        visible={false}
+        frustumCulled={false}
+        renderOrder={4}
       />
     </group>
   );

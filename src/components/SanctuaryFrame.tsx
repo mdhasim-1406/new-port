@@ -25,6 +25,7 @@ export function SanctuaryFrame() {
   const [inspectedProjectId, setInspectedProjectIdState] = useState<ProjectId | null>(
     () => sanctuaryStore.inspectedProjectId,
   );
+  const [isBreaching, setIsBreaching] = useState(false);
   const progressBarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -43,12 +44,19 @@ export function SanctuaryFrame() {
   useEffect(() => {
     let rafId = 0;
     let lastProgress = -1;
+    let lastBreaching = false;
 
     const updateProgressSpine = () => {
       const next = Math.min(1, Math.max(0, sanctuaryStore.rawProgress));
       if (Math.abs(next - lastProgress) > 0.0004 && progressBarRef.current) {
         lastProgress = next;
         progressBarRef.current.style.transform = `scaleY(${next})`;
+      }
+      const eased = sanctuaryStore.easedProgress;
+      const breachingNow = eased >= 0.46 && eased < 0.54;
+      if (breachingNow !== lastBreaching) {
+        lastBreaching = breachingNow;
+        setIsBreaching(breachingNow);
       }
       rafId = window.requestAnimationFrame(updateProgressSpine);
     };
@@ -63,8 +71,9 @@ export function SanctuaryFrame() {
   }
 
   const currentProject = PROJECTS[activeProjectIndex] ?? PROJECTS[0];
-  const chamberCoordinate =
-    activeChamber === 1
+  const chamberCoordinate = isBreaching
+    ? '01 / QUANTUM BREACH'
+    : activeChamber === 1
       ? `${CHAMBER_BANDS[1].label} · ${currentProject.title.toUpperCase()}`
       : (CHAMBER_BANDS[activeChamber]?.label ?? CHAMBER_BANDS[0].label);
 
@@ -90,11 +99,13 @@ export function SanctuaryFrame() {
             <span
               aria-hidden="true"
               className={`h-1.5 w-1.5 shrink-0 ${
-                activeChamber === 1
-                  ? 'bg-[var(--signal-ember)]'
-                  : activeChamber >= 2
-                    ? 'bg-[var(--quantum-cyan)]'
-                    : 'bg-[var(--signal-brass)]'
+                isBreaching
+                  ? 'bg-[var(--quantum-cyan)]'
+                  : activeChamber === 1
+                    ? 'bg-[var(--signal-ember)]'
+                    : activeChamber >= 2
+                      ? 'bg-[var(--quantum-cyan)]'
+                      : 'bg-[var(--signal-brass)]'
               }`}
             />
             <span>{chamberCoordinate}</span>

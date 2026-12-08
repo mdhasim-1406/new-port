@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { sanctuaryStore, setActiveRealm } from '../lib/sanctuaryStore';
 import type { RealmId } from '../types/sanctuary';
 
-const REALM_A_KNOTS = [0.0, 0.105, 0.32, 0.44, 0.49, 0.52] as const;
+const REALM_A_KNOTS = [0.0, 0.015, 0.09, 0.165, 0.32, 0.44, 0.49, 0.52] as const;
 const REALM_B_KNOTS = [0.52, 0.6, 0.73, 0.85, 1.0] as const;
 const MAX_BANK_RAD = THREE.MathUtils.degToRad(2.0);
 const PORTAL_THRESHOLD = 0.52;
@@ -133,12 +133,14 @@ export function CameraRail() {
   const rails = useMemo(() => {
     const realmADesktopPos = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(0, 2.55, 13.8), // 0.00 Threshold Kinetic Aperture Vault
-        new THREE.Vector3(0, 2.35, 3.2), // 0.105 Glide cleanly through circular opening (cy=2.55, z=6.0)
-        new THREE.Vector3(-1.2, 1.45, -6.8), // 0.32 Rotunda Dwell
-        new THREE.Vector3(-1.55, 1.65, -9.2), // 0.44 Swing left clear of front pedestal
-        new THREE.Vector3(-1.15, 1.75, -12.6), // 0.49 Plunge arc toward center core
-        new THREE.Vector3(0, 1.35, -15.4), // 0.52 Dead-center Quantum Event Horizon
+        new THREE.Vector3(0, 2.55, 13.8), // 0.000 Phase A: Sealed Vault
+        new THREE.Vector3(0, 2.55, 13.85), // 0.015 Phase A end
+        new THREE.Vector3(0, 2.55, 14.15), // 0.090 Phase B: Stationary anticipation pullback while door opens!
+        new THREE.Vector3(0, 2.35, 3.2), // 0.165 Phase C: Glide cleanly through wide-open circular tunnel
+        new THREE.Vector3(-1.2, 1.45, -6.8), // 0.320 Rotunda Dwell
+        new THREE.Vector3(-2.35, 2.55, -10.6), // 0.440 Sweep high & outer-left to clear front relic at z=-11.9
+        new THREE.Vector3(-0.85, 3.05, -13.8), // 0.490 Arc smoothly overhead into core axis
+        new THREE.Vector3(0.0, 1.45, -15.5), // 0.520 Dead-center Vortex Plunge into (0, 1.35, -15.5)
       ],
       false,
       'centripetal',
@@ -147,11 +149,13 @@ export function CameraRail() {
     const realmADesktopLook = new THREE.CatmullRomCurve3(
       [
         new THREE.Vector3(0, 2.55, 6.0),
+        new THREE.Vector3(0, 2.55, 6.0),
+        new THREE.Vector3(0, 2.55, 6.0),
         new THREE.Vector3(0, 1.85, -9.0),
         new THREE.Vector3(-0.05, 1.15, -14.8),
-        new THREE.Vector3(-0.15, 1.28, -15.2),
-        new THREE.Vector3(0, 1.35, -15.5),
-        new THREE.Vector3(0, 1.35, -21.0),
+        new THREE.Vector3(0.0, 1.42, -15.5),
+        new THREE.Vector3(0.0, 1.38, -15.5),
+        new THREE.Vector3(0.0, 1.35, -21.0),
       ],
       false,
       'centripetal',
@@ -159,12 +163,14 @@ export function CameraRail() {
 
     const realmAMobilePos = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(0, 2.55, 14.2),
-        new THREE.Vector3(0, 2.35, 3.2),
-        new THREE.Vector3(0, 0.92, -5.8), // 0.32 Rotunda mobile upper framing
-        new THREE.Vector3(-0.9, 1.55, -8.8), // 0.44 Clear front pedestal cleanly
-        new THREE.Vector3(-0.75, 1.68, -12.4),
-        new THREE.Vector3(0, 1.35, -15.4), // 0.52 Dead-center Quantum Event Horizon
+        new THREE.Vector3(0, 2.55, 16.0), // 0.000 Phase A Mobile Sealed Vault
+        new THREE.Vector3(0, 2.55, 16.05), // 0.015
+        new THREE.Vector3(0, 2.55, 16.25), // 0.090 Phase B Mobile stationary watch door unlock
+        new THREE.Vector3(0, 2.35, 3.2), // 0.165 Phase C Clean tunnel entry
+        new THREE.Vector3(0, 0.92, -5.8), // 0.320 Rotunda mobile upper framing
+        new THREE.Vector3(-1.6, 2.45, -10.5), // 0.440 Sweep clear of front pedestal
+        new THREE.Vector3(-0.55, 2.95, -13.6), // 0.490 Arc overhead into core axis
+        new THREE.Vector3(0.0, 1.45, -15.5), // 0.520 Dead-center Vortex Plunge
       ],
       false,
       'centripetal',
@@ -173,11 +179,13 @@ export function CameraRail() {
     const realmAMobileLook = new THREE.CatmullRomCurve3(
       [
         new THREE.Vector3(0, 2.55, 6.0),
+        new THREE.Vector3(0, 2.55, 6.0),
+        new THREE.Vector3(0, 2.55, 6.0),
         new THREE.Vector3(0, 1.85, -9.0),
         new THREE.Vector3(0, 0.32, -14.8),
-        new THREE.Vector3(0, 1.25, -15.2),
-        new THREE.Vector3(0, 1.35, -15.5),
-        new THREE.Vector3(0, 1.35, -21.0),
+        new THREE.Vector3(0.0, 1.42, -15.5),
+        new THREE.Vector3(0.0, 1.38, -15.5),
+        new THREE.Vector3(0.0, 1.35, -21.0),
       ],
       false,
       'centripetal',

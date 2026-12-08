@@ -32,25 +32,32 @@ const CHAMBER_TRANSITION = {
 };
 
 function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: boolean }) {
+  const heroBlockRef = useRef<HTMLDivElement>(null);
   const cueRef = useRef<HTMLDivElement>(null);
   const pointerCueRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     let rafId = 0;
-    let hidden = sanctuaryStore.rawProgress > 0.05;
     let pointerMoved = false;
 
-    const syncCueVisibility = () => {
-      const nextHidden = sanctuaryStore.rawProgress > 0.05;
-      if (cueRef.current && nextHidden !== hidden) {
-        hidden = nextHidden;
-        cueRef.current.style.opacity = nextHidden ? '0' : '1';
-        cueRef.current.style.pointerEvents = nextHidden ? 'none' : 'auto';
+    const syncThresholdFade = () => {
+      const p = sanctuaryStore.easedProgress;
+      // Smoothly fade headline & enter cue out across 0.005 -> 0.032 BEFORE iris opens wide
+      const fadeT = Math.min(1, Math.max(0, (p - 0.005) / (0.032 - 0.005)));
+      const smoothFade = fadeT * fadeT * (3 - 2 * fadeT);
+      const opacity = 1 - smoothFade;
+
+      if (heroBlockRef.current) {
+        heroBlockRef.current.style.opacity = opacity.toFixed(3);
       }
-      if (pointerCueRef.current && (pointerMoved || nextHidden)) {
-        pointerCueRef.current.style.opacity = '0';
+      if (cueRef.current) {
+        cueRef.current.style.opacity = opacity.toFixed(3);
+        cueRef.current.style.pointerEvents = opacity > 0.25 ? 'auto' : 'none';
       }
-      rafId = window.requestAnimationFrame(syncCueVisibility);
+      if (pointerCueRef.current) {
+        pointerCueRef.current.style.opacity = pointerMoved || p > 0.01 ? '0' : '0.8';
+      }
+      rafId = window.requestAnimationFrame(syncThresholdFade);
     };
 
     const onFirstPointerMove = () => {
@@ -60,13 +67,8 @@ function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: bool
       }
     };
 
-    if (cueRef.current) {
-      cueRef.current.style.opacity = hidden ? '0' : '1';
-      cueRef.current.style.pointerEvents = hidden ? 'none' : 'auto';
-    }
-
     window.addEventListener('pointermove', onFirstPointerMove, { passive: true, once: true });
-    rafId = window.requestAnimationFrame(syncCueVisibility);
+    rafId = window.requestAnimationFrame(syncThresholdFade);
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onFirstPointerMove);
@@ -83,7 +85,10 @@ function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: bool
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
       className="pointer-events-none relative flex h-full w-full items-center justify-center px-[var(--gutter)]"
     >
-      <div className="mx-auto max-w-[680px] bg-[radial-gradient(ellipse_68%_56%_at_50%_50%,rgba(12,16,15,0.68)_0%,rgba(12,16,15,0.28)_64%,rgba(12,16,15,0)_100%)] px-6 py-8 text-center [text-shadow:0_2px_24px_rgba(12,16,15,0.98)]">
+      <div
+        ref={heroBlockRef}
+        className="mx-auto max-w-[680px] bg-[radial-gradient(ellipse_68%_56%_at_50%_50%,rgba(12,16,15,0.68)_0%,rgba(12,16,15,0.28)_64%,rgba(12,16,15,0)_100%)] px-6 py-8 text-center [text-shadow:0_2px_24px_rgba(12,16,15,0.98)]"
+      >
         <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--signal-brass)] sm:text-[11px]">
           AI &amp; FULL-STACK SYSTEMS · CHENNAI
         </p>
@@ -94,7 +99,7 @@ function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: bool
 
       <div
         ref={cueRef}
-        className="fixed bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 transition-opacity duration-300 sm:bottom-9"
+        className="fixed bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 sm:bottom-9"
       >
         <p
           ref={pointerCueRef}
@@ -302,8 +307,8 @@ function QuantumFieldChamber({
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
       className="pointer-events-none relative flex h-full w-full items-center justify-center px-[var(--gutter)]"
     >
-      {/* Centered inside the unobstructed waveguide corridor lane between flanking Blender pylons */}
-      <div className="mx-auto w-full max-w-[740px] bg-[radial-gradient(ellipse_74%_70%_at_50%_50%,rgba(7,11,14,0.72)_0%,rgba(7,11,14,0.32)_66%,rgba(7,11,14,0)_100%)] px-4 py-6 [text-shadow:0_2px_20px_rgba(7,11,14,0.95)] sm:px-6">
+      {/* Centered inside the wide unobstructed waveguide corridor lane (pylons sit at x = ±7.4) */}
+      <div className="mx-auto w-full max-w-[720px] bg-[radial-gradient(ellipse_74%_70%_at_50%_50%,rgba(7,11,14,0.72)_0%,rgba(7,11,14,0.32)_66%,rgba(7,11,14,0)_100%)] px-4 py-6 [text-shadow:0_2px_20px_rgba(7,11,14,0.95)] sm:px-6">
         <div className="flex items-center justify-between border-b border-[var(--hairline)] pb-2.5">
           <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--signal-brass)] sm:text-[11px]">
             {quantumBeat === 'capabilities'
