@@ -58,7 +58,7 @@ export function SanctuaryWorld() {
 
   useFrame(() => {
     const showRealmA =
-      sanctuaryStore.easedProgress < 0.50 || sanctuaryStore.inspectedProjectId !== null;
+      sanctuaryStore.visualProgress < 0.50 || sanctuaryStore.inspectedProjectId !== null;
     if (realmARef.current) {
       realmARef.current.visible = showRealmA;
     }

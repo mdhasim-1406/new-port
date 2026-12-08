@@ -1,4 +1,5 @@
 import { PROJECTS } from '../data/portfolio';
+import { DEVICE_TIER } from './deviceTier';
 import type {
   ChamberBand,
   ChamberIndex,
@@ -68,6 +69,7 @@ export const CHAMBER_BANDS: readonly ChamberBand[] = [
 export const sanctuaryStore: SanctuaryStoreState = {
   rawProgress: 0,
   easedProgress: 0,
+  visualProgress: 0,
   velocity: 0,
   diveIntensity: 0,
   breachIntensity: 0,
@@ -384,7 +386,10 @@ export function flyToProgress(rawProgressTarget: number, duration = 1.15): void 
     activeLenis.start();
     activeLenis.scrollTo(targetY, { duration });
   } else {
-    window.scrollTo({ top: targetY, behavior: 'smooth' });
+    window.scrollTo({
+      top: targetY,
+      behavior: DEVICE_TIER.reducedMotion ? 'auto' : 'smooth',
+    });
   }
 }
 
@@ -393,15 +398,5 @@ export function flyToChamber(chamberIndex: ChamberIndex, optionalProjectIndex?: 
   if (typeof optionalProjectIndex === 'number') {
     focusRotundaIndex(optionalProjectIndex);
   }
-
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-  const targetY = band.dwellCenter * maxScroll;
-
-  if (activeLenis) {
-    activeLenis.start();
-    activeLenis.scrollTo(targetY, { duration: 1.45 });
-  } else {
-    window.scrollTo({ top: targetY, behavior: 'smooth' });
-  }
+  flyToProgress(band.dwellCenter, 1.45);
 }

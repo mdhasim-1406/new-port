@@ -389,9 +389,9 @@ export function RelicAttachments({
       0.55,
       1.0,
     );
-    rig.glowMaterials.forEach((mat) => {
-      Reflect.set(mat, 'opacity', glowOpacity);
-    });
+    for (let i = 0; i < rig.glowMaterials.length; i++) {
+      Reflect.set(rig.glowMaterials[i], 'opacity', glowOpacity);
+    }
 
     if (reduced) return;
 
@@ -430,7 +430,8 @@ export function RelicAttachments({
     // FraudShield orbiting telemetry panes & counter-rotating inclined torus rings
     if (rig.fraudOrbitPanes.length > 0) {
       const radius = 0.68;
-      rig.fraudOrbitPanes.forEach((pane, idx) => {
+      for (let idx = 0; idx < rig.fraudOrbitPanes.length; idx++) {
+        const pane = rig.fraudOrbitPanes[idx];
         const angle = (idx * Math.PI) / 2 + 0.78 + elapsed * 0.42;
         pane.position.set(
           Math.cos(angle) * radius,
@@ -438,7 +439,7 @@ export function RelicAttachments({
           Math.sin(angle) * radius,
         );
         pane.rotation.y = -angle + Math.PI / 2;
-      });
+      }
     }
     if (rig.fraudRingA) {
       rig.fraudRingA.rotation.z += dt * 0.42;

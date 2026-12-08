@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { DEVICE_TIER } from '../lib/deviceTier';
 import { sanctuaryStore, setActiveRealm } from '../lib/sanctuaryStore';
 import type { RealmId } from '../types/sanctuary';
 
@@ -8,12 +9,27 @@ const REALM_A_KNOTS = [0.0, 0.015, 0.085, 0.15, 0.3, 0.42, 0.47, 0.5] as const;
 const REALM_B_KNOTS = [0.5, 0.59, 0.74, 0.85, 1.0] as const;
 const MAX_BANK_RAD = THREE.MathUtils.degToRad(2.0);
 const PORTAL_THRESHOLD = 0.5;
+const BREACH_SLEW_MIN = 0.42;
+const BREACH_SLEW_MAX = 0.54;
 
 // Verified Spatial Macro Inspection Camera Dive targets around front relic anchor (0, 1.35, -11.9)
 const DESKTOP_INSPECT_POS = new THREE.Vector3(0.0, 1.48, -8.25);
 const DESKTOP_INSPECT_LOOK = new THREE.Vector3(0.92, 1.14, -11.9);
 const MOBILE_INSPECT_POS = new THREE.Vector3(0.0, 1.05, -8.25);
 const MOBILE_INSPECT_LOOK = new THREE.Vector3(0.0, 0.5, -11.9);
+
+// Module-scope scratch & damped vectors — zero GC allocations in render or useFrame
+const SCRATCH_POS_DESKTOP = new THREE.Vector3();
+const SCRATCH_POS_MOBILE = new THREE.Vector3();
+const SCRATCH_LOOK_DESKTOP = new THREE.Vector3();
+const SCRATCH_LOOK_MOBILE = new THREE.Vector3();
+const SCRATCH_TARGET_POS = new THREE.Vector3();
+const SCRATCH_TARGET_LOOK = new THREE.Vector3();
+const SCRATCH_INSPECT_POS = new THREE.Vector3();
+const SCRATCH_INSPECT_LOOK = new THREE.Vector3();
+const DAMPED_POS = new THREE.Vector3(0, 2.55, 13.8);
+const DAMPED_LOOK = new THREE.Vector3(0, 2.55, 6.0);
+const DAMPED_POINTER = new THREE.Vector2(0, 0);
 
 interface CurveKnotRemapper {
   tKnots: readonly number[];
@@ -120,9 +136,6 @@ export function CameraRail() {
   const initializedRef = useRef(false);
   const prevRealmRef = useRef<RealmId>('sanctuary');
 
-  const dampedPosRef = useRef(new THREE.Vector3(0, 2.55, 13.8));
-  const dampedLookRef = useRef(new THREE.Vector3(0, 2.55, 6.0));
-  const dampedPointerRef = useRef(new THREE.Vector2(0, 0));
   const dampedBankRef = useRef(0);
   const inspectDiveRef = useRef(0);
   const prevRailXRef = useRef(0);
@@ -253,17 +266,6 @@ export function CameraRail() {
     };
   }, []);
 
-  const scratchRef = useRef({
-    posDesktop: new THREE.Vector3(),
-    posMobile: new THREE.Vector3(),
-    lookDesktop: new THREE.Vector3(),
-    lookMobile: new THREE.Vector3(),
-    targetPos: new THREE.Vector3(),
-    targetLook: new THREE.Vector3(),
-    inspectPos: new THREE.Vector3(),
-    inspectLook: new THREE.Vector3(),
-  });
-
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -288,9 +290,9 @@ export function CameraRail() {
 
   useFrame((state, delta) => {
     const { camera, size } = state;
-    const scratch = scratchRef.current;
     const dt = Math.min(delta, 0.05);
-    const reduced = prefersReducedMotionRef.current;
+    const visualDt = Math.min(delta, 0.12);
+    const reduced = prefersReducedMotionRef.current || DEVICE_TIER.reducedMotion;
 
     fpsFramesRef.current += 1;
     fpsElapsedRef.current += delta;
@@ -301,40 +303,64 @@ export function CameraRail() {
     }
 
     const desktopWeight = smoothstep(768, 1024, size.width);
-    const eased = sanctuaryStore.easedProgress;
+    const targetEased = sanctuaryStore.easedProgress;
     const isInspecting = sanctuaryStore.inspectedProjectId !== null;
 
-    // Resolve active realm (Macro Inspection always stays inside Realm A Rotunda)
-    const nextRealm: RealmId = !isInspecting && eased >= PORTAL_THRESHOLD ? 'quantum' : 'sanctuary';
+    // Advance slew-rate-controlled visualProgress so fast flicks never skip the wormhole breach
+    let visual = sanctuaryStore.visualProgress;
+    if (!initializedRef.current || reduced) {
+      visual = targetEased;
+    } else {
+      if (visual >= BREACH_SLEW_MIN && visual <= BREACH_SLEW_MAX) {
+        const maxSlewRate = DEVICE_TIER.isTouch ? 0.17 : 0.22;
+        const maxDelta = maxSlewRate * visualDt;
+        visual += THREE.MathUtils.clamp(targetEased - visual, -maxDelta, maxDelta);
+      } else {
+        const visualLambda = DEVICE_TIER.isTouch ? 9.5 : 11.0;
+        const dampedNext = THREE.MathUtils.damp(visual, targetEased, visualLambda, visualDt);
+        if (visual < BREACH_SLEW_MIN && dampedNext > BREACH_SLEW_MIN) {
+          visual = BREACH_SLEW_MIN;
+        } else if (visual > BREACH_SLEW_MAX && dampedNext < BREACH_SLEW_MAX) {
+          visual = BREACH_SLEW_MAX;
+        } else {
+          visual = dampedNext;
+        }
+      }
+    }
+    sanctuaryStore.visualProgress = visual;
+
+    // Resolve active realm strictly from visualProgress (Macro Inspection always stays inside Realm A)
+    const nextRealm: RealmId =
+      !isInspecting && visual >= PORTAL_THRESHOLD ? 'quantum' : 'sanctuary';
     setActiveRealm(nextRealm);
 
     if (nextRealm === 'sanctuary') {
-      const u = remapRailParameter(eased, rails.remapA);
-      rails.realmADesktopPos.getPoint(u, scratch.posDesktop);
-      rails.realmAMobilePos.getPoint(u, scratch.posMobile);
-      rails.realmADesktopLook.getPoint(u, scratch.lookDesktop);
-      rails.realmAMobileLook.getPoint(u, scratch.lookMobile);
+      const u = remapRailParameter(visual, rails.remapA);
+      rails.realmADesktopPos.getPoint(u, SCRATCH_POS_DESKTOP);
+      rails.realmAMobilePos.getPoint(u, SCRATCH_POS_MOBILE);
+      rails.realmADesktopLook.getPoint(u, SCRATCH_LOOK_DESKTOP);
+      rails.realmAMobileLook.getPoint(u, SCRATCH_LOOK_MOBILE);
     } else {
-      const u = remapRailParameter(eased, rails.remapB);
-      rails.realmBDesktopPos.getPoint(u, scratch.posDesktop);
-      rails.realmBMobilePos.getPoint(u, scratch.posMobile);
-      rails.realmBDesktopLook.getPoint(u, scratch.lookDesktop);
-      rails.realmBMobileLook.getPoint(u, scratch.lookMobile);
+      const u = remapRailParameter(visual, rails.remapB);
+      rails.realmBDesktopPos.getPoint(u, SCRATCH_POS_DESKTOP);
+      rails.realmBMobilePos.getPoint(u, SCRATCH_POS_MOBILE);
+      rails.realmBDesktopLook.getPoint(u, SCRATCH_LOOK_DESKTOP);
+      rails.realmBMobileLook.getPoint(u, SCRATCH_LOOK_MOBILE);
     }
 
-    scratch.targetPos.lerpVectors(scratch.posMobile, scratch.posDesktop, desktopWeight);
-    scratch.targetLook.lerpVectors(scratch.lookMobile, scratch.lookDesktop, desktopWeight);
+    SCRATCH_TARGET_POS.lerpVectors(SCRATCH_POS_MOBILE, SCRATCH_POS_DESKTOP, desktopWeight);
+    SCRATCH_TARGET_LOOK.lerpVectors(SCRATCH_LOOK_MOBILE, SCRATCH_LOOK_DESKTOP, desktopWeight);
 
-    // Compute Quantum Breach telemetry (peaking cleanly at exact t = 0.50)
+    // Compute Quantum Breach telemetry strictly from visualProgress (peaking cleanly at exact t = 0.50)
     const breachIntensity =
-      reduced || isInspecting ? 0 : computeAsymmetricBell(eased, 0.43, PORTAL_THRESHOLD, 0.54);
+      reduced || isInspecting ? 0 : computeAsymmetricBell(visual, 0.43, PORTAL_THRESHOLD, 0.53);
     const breachFlash =
-      reduced || isInspecting ? 0 : computeAsymmetricBell(eased, 0.485, PORTAL_THRESHOLD, 0.525);
+      reduced || isInspecting ? 0 : computeAsymmetricBell(visual, 0.485, PORTAL_THRESHOLD, 0.525);
 
     sanctuaryStore.breachIntensity = breachIntensity;
     sanctuaryStore.breachFlash = breachFlash;
     sanctuaryStore.diveIntensity = breachIntensity;
-    sanctuaryStore.quantumBeat = eased >= 0.67 ? 'principles' : 'capabilities';
+    sanctuaryStore.quantumBeat = visual >= 0.67 ? 'principles' : 'capabilities';
 
     // Spatial Macro Inspection Camera Dive when inspectedProjectId is active
     const targetInspect = isInspecting ? 1 : 0;
@@ -346,89 +372,53 @@ export function CameraRail() {
     );
 
     if (inspectDiveRef.current > 0.0008) {
-      scratch.inspectPos.lerpVectors(MOBILE_INSPECT_POS, DESKTOP_INSPECT_POS, desktopWeight);
-      scratch.inspectLook.lerpVectors(MOBILE_INSPECT_LOOK, DESKTOP_INSPECT_LOOK, desktopWeight);
-      scratch.targetPos.lerp(scratch.inspectPos, inspectDiveRef.current);
-      scratch.targetLook.lerp(scratch.inspectLook, inspectDiveRef.current);
+      SCRATCH_INSPECT_POS.lerpVectors(MOBILE_INSPECT_POS, DESKTOP_INSPECT_POS, desktopWeight);
+      SCRATCH_INSPECT_LOOK.lerpVectors(MOBILE_INSPECT_LOOK, DESKTOP_INSPECT_LOOK, desktopWeight);
+      SCRATCH_TARGET_POS.lerp(SCRATCH_INSPECT_POS, inspectDiveRef.current);
+      SCRATCH_TARGET_LOOK.lerp(SCRATCH_INSPECT_LOOK, inspectDiveRef.current);
     }
 
     // Cursor parallax
     const pointerLambda = reduced ? 24 : 4.2;
     const rawPx = reduced ? 0 : THREE.MathUtils.clamp(sanctuaryStore.pointer.x, -1, 1);
     const rawPy = reduced ? 0 : THREE.MathUtils.clamp(sanctuaryStore.pointer.y, -1, 1);
-    dampedPointerRef.current.x = THREE.MathUtils.damp(
-      dampedPointerRef.current.x,
-      rawPx,
-      pointerLambda,
-      dt,
-    );
-    dampedPointerRef.current.y = THREE.MathUtils.damp(
-      dampedPointerRef.current.y,
-      rawPy,
-      pointerLambda,
-      dt,
-    );
+    if (!initializedRef.current) {
+      DAMPED_POINTER.set(0, 0);
+    } else {
+      DAMPED_POINTER.x = THREE.MathUtils.damp(DAMPED_POINTER.x, rawPx, pointerLambda, dt);
+      DAMPED_POINTER.y = THREE.MathUtils.damp(DAMPED_POINTER.y, rawPy, pointerLambda, dt);
+    }
 
     const inspectParallaxScale = 1 - 0.78 * inspectDiveRef.current;
     const parallaxStrength =
       (reduced ? 0 : THREE.MathUtils.lerp(0.35, 1.0, desktopWeight)) * inspectParallaxScale;
-    scratch.targetPos.x += dampedPointerRef.current.x * 0.22 * parallaxStrength;
-    scratch.targetPos.y += dampedPointerRef.current.y * 0.11 * parallaxStrength;
-    scratch.targetLook.x += dampedPointerRef.current.x * 0.14 * parallaxStrength;
-    scratch.targetLook.y += dampedPointerRef.current.y * 0.07 * parallaxStrength;
+    SCRATCH_TARGET_POS.x += DAMPED_POINTER.x * 0.22 * parallaxStrength;
+    SCRATCH_TARGET_POS.y += DAMPED_POINTER.y * 0.11 * parallaxStrength;
+    SCRATCH_TARGET_LOOK.x += DAMPED_POINTER.x * 0.14 * parallaxStrength;
+    SCRATCH_TARGET_LOOK.y += DAMPED_POINTER.y * 0.07 * parallaxStrength;
 
     const didRealmPortalFlip = initializedRef.current && nextRealm !== prevRealmRef.current;
     prevRealmRef.current = nextRealm;
 
     if (!initializedRef.current || didRealmPortalFlip) {
-      // Bypass damping for 1 frame on initial mount or exact t = 0.60 portal transition
+      // Bypass damping for 1 frame on initial mount or exact t = 0.50 portal transition
       initializedRef.current = true;
-      dampedPosRef.current.copy(scratch.targetPos);
-      dampedLookRef.current.copy(scratch.targetLook);
-      prevRailXRef.current = scratch.targetPos.x;
+      DAMPED_POS.copy(SCRATCH_TARGET_POS);
+      DAMPED_LOOK.copy(SCRATCH_TARGET_LOOK);
+      prevRailXRef.current = SCRATCH_TARGET_POS.x;
       dampedBankRef.current = 0;
     } else {
       const railLambda = reduced ? 24 : 9.5;
-      dampedPosRef.current.x = THREE.MathUtils.damp(
-        dampedPosRef.current.x,
-        scratch.targetPos.x,
-        railLambda,
-        dt,
-      );
-      dampedPosRef.current.y = THREE.MathUtils.damp(
-        dampedPosRef.current.y,
-        scratch.targetPos.y,
-        railLambda,
-        dt,
-      );
-      dampedPosRef.current.z = THREE.MathUtils.damp(
-        dampedPosRef.current.z,
-        scratch.targetPos.z,
-        railLambda,
-        dt,
-      );
+      DAMPED_POS.x = THREE.MathUtils.damp(DAMPED_POS.x, SCRATCH_TARGET_POS.x, railLambda, dt);
+      DAMPED_POS.y = THREE.MathUtils.damp(DAMPED_POS.y, SCRATCH_TARGET_POS.y, railLambda, dt);
+      DAMPED_POS.z = THREE.MathUtils.damp(DAMPED_POS.z, SCRATCH_TARGET_POS.z, railLambda, dt);
 
-      dampedLookRef.current.x = THREE.MathUtils.damp(
-        dampedLookRef.current.x,
-        scratch.targetLook.x,
-        railLambda,
-        dt,
-      );
-      dampedLookRef.current.y = THREE.MathUtils.damp(
-        dampedLookRef.current.y,
-        scratch.targetLook.y,
-        railLambda,
-        dt,
-      );
-      dampedLookRef.current.z = THREE.MathUtils.damp(
-        dampedLookRef.current.z,
-        scratch.targetLook.z,
-        railLambda,
-        dt,
-      );
+      DAMPED_LOOK.x = THREE.MathUtils.damp(DAMPED_LOOK.x, SCRATCH_TARGET_LOOK.x, railLambda, dt);
+      DAMPED_LOOK.y = THREE.MathUtils.damp(DAMPED_LOOK.y, SCRATCH_TARGET_LOOK.y, railLambda, dt);
+      DAMPED_LOOK.z = THREE.MathUtils.damp(DAMPED_LOOK.z, SCRATCH_TARGET_LOOK.z, railLambda, dt);
 
-      const lateralSpeed = dt > 0.0001 ? (dampedPosRef.current.x - prevRailXRef.current) / dt : 0;
-      prevRailXRef.current = dampedPosRef.current.x;
+      const lateralSpeed = dt > 0.0001 ? (DAMPED_POS.x - prevRailXRef.current) / dt : 0;
+      prevRailXRef.current = DAMPED_POS.x;
       const desiredBank =
         reduced || inspectDiveRef.current > 0.2
           ? 0
@@ -441,8 +431,8 @@ export function CameraRail() {
       );
     }
 
-    camera.position.copy(dampedPosRef.current);
-    camera.lookAt(dampedLookRef.current);
+    camera.position.copy(DAMPED_POS);
+    camera.lookAt(DAMPED_LOOK);
     if (Math.abs(dampedBankRef.current) > 1e-5) {
       camera.rotateZ(dampedBankRef.current);
     }

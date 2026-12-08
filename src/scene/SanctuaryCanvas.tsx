@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
+import { DEVICE_TIER } from '../lib/deviceTier';
 import { sanctuaryStore } from '../lib/sanctuaryStore';
 import { CameraRail } from './CameraRail';
 import { PostFX } from './PostFX';
@@ -67,9 +68,7 @@ function SanctuaryStaticFallback() {
 export function SanctuaryCanvas() {
   const [webglSupported] = useState<boolean>(() => canCreateWebGLContext());
   const [contextLost, setContextLost] = useState(false);
-  const [maxDpr] = useState<number>(() =>
-    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.45) : 1.45,
-  );
+  const [maxDpr] = useState<number>(() => DEVICE_TIER.maxDpr);
   const [dpr, setDpr] = useState<number>(maxDpr);
   const breachVeilRef = useRef<HTMLDivElement>(null);
   const cleanupContextListenersRef = useRef<(() => void) | null>(null);
@@ -101,8 +100,8 @@ export function SanctuaryCanvas() {
 
   return (
     <div
-      className="fixed inset-0 z-0 pointer-events-auto"
-      style={{ touchAction: 'pan-y' }}
+      className="fixed inset-0 z-0 pointer-events-auto sanctuary-viewport-lock"
+      style={{ width: '100vw', height: '100vh', touchAction: 'pan-y' }}
     >
       <CanvasErrorBoundary fallback={<SanctuaryStaticFallback />}>
         <Canvas

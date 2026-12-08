@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { DEVICE_TIER } from '../lib/deviceTier';
 import { sanctuaryStore } from '../lib/sanctuaryStore';
 import { GLSL_CURL_3D } from './shaders/glslNoise';
 import { useReducedMotionRef } from './shaders/motionPreference';
 
-const ROTUNDA_CORE_COUNT = 1800;
-const ROTUNDA_CLOUD_COUNT = 1620;
+const ROTUNDA_CORE_COUNT = DEVICE_TIER.rotundaParticleCount;
+const ROTUNDA_CLOUD_COUNT = Math.round(ROTUNDA_CORE_COUNT * 0.9);
 const BREACH_STREAK_COUNT = 160;
+const ENABLE_DESKTOP_STREAKS = DEVICE_TIER.enableDesktopStreakInstancing;
+
+const SCRATCH_STREAK_DUMMY = new THREE.Object3D();
+const STREAK_CYAN = new THREE.Color('#38BDF8');
+const STREAK_BRASS = new THREE.Color('#C69B6D');
 
 function hashUnit(index: number, salt: number): number {
   const x = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453;
@@ -143,6 +149,60 @@ void main() {
 }
 `;
 
+const wormholeVertexShader = /* glsl */ `
+varying vec2 vUv;
+
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const wormholeFragmentShader = /* glsl */ `
+uniform float uTime;
+uniform float uBreachIntensity;
+uniform float uTravelPhase;
+uniform vec3 uBrass;
+uniform vec3 uCyan;
+
+varying vec2 vUv;
+
+const float TAU = 6.28318530718;
+
+void main() {
+  float theta = vUv.x * TAU;
+
+  // Longitudinal warp filaments spiraling down the tunnel interior
+  float warpPhase = vUv.y * 5.0 - uTravelPhase * 0.45;
+  float filA = pow(0.5 + 0.5 * sin(theta * 18.0 + warpPhase), 6.0);
+  float filB = pow(0.5 + 0.5 * sin(theta * 34.0 - vUv.y * 8.0 + uTravelPhase * 0.3), 8.0);
+  float filC = pow(0.5 + 0.5 * cos(theta * 9.0 + sin(vUv.y * 3.14159) * 2.5 - uTime * 1.4), 4.0);
+  float filaments = filA * 0.65 + filB * 0.55 + filC * 0.25;
+
+  // Quantized ring-wave ripples racing radially toward the viewer
+  float ringScroll = vUv.y * 14.0 - uTravelPhase * 2.2;
+  float qStep = floor(fract(ringScroll * 0.25) * 4.0) / 4.0;
+  float ringWave = pow(0.5 + 0.5 * sin(ringScroll * TAU), 4.0);
+  float pulseRing = smoothstep(0.58, 0.96, 0.5 + 0.5 * cos(ringScroll * 0.5 * TAU));
+  float rings = ringWave * (0.45 + 0.55 * qStep) + pulseRing * 0.35;
+
+  // Brushed brass (#C69B6D) and ice-cyan (#38BDF8) harmonic blend
+  float colorMix = clamp(
+    0.5 + 0.35 * sin(theta * 6.0 - uTime * 0.85) + (1.0 - vUv.y) * 0.28 - qStep * 0.18,
+    0.0,
+    1.0
+  );
+  vec3 col = mix(uBrass, uCyan, colorMix);
+  col += uCyan * pulseRing * 0.35 + uBrass * filB * 0.22;
+
+  float endFade = smoothstep(0.0, 0.18, vUv.y) * smoothstep(1.0, 0.82, vUv.y);
+  float energy = (filaments * 0.68 + rings * 0.48) * endFade * uBreachIntensity;
+  float alpha = clamp(energy * 0.85, 0.0, 0.92);
+
+  gl_FragColor = vec4(col * (0.85 + uBreachIntensity * 0.55), alpha);
+}
+`;
+
 function buildRotundaCoreGeometry(): THREE.BufferGeometry {
   const positions = new Float32Array(ROTUNDA_CORE_COUNT * 3);
   const meta = new Float32Array(ROTUNDA_CORE_COUNT * 4);
@@ -209,8 +269,8 @@ interface StreakSeed {
 }
 
 /**
- * GPU curl-noise Rotunda Singularity Core at (0, 1.35, -15.5) + focal 160-filament
- * Z-stretched brass/cyan light-streak tunnel during the Quantum Breach (`0.46..0.54`).
+ * GPU curl-noise Rotunda Singularity Core at (0, 1.35, -15.5) + 1-draw-call GLSL
+ * Quantum Wormhole Tunnel (+ desktop-gated 160-filament Z-streak tunnel) during Breach.
  */
 export function ArenaParticles() {
   const { viewport } = useThree();
@@ -218,14 +278,20 @@ export function ArenaParticles() {
   const elapsedRef = useRef(0);
   const corePointsRef = useRef<THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>>(null);
   const coreMatRef = useRef<THREE.ShaderMaterial | null>(null);
+  const wormholeMeshRef = useRef<THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>>(null);
+  const wormholeMatRef = useRef<THREE.ShaderMaterial | null>(null);
   const streakMeshRef = useRef<THREE.InstancedMesh>(null);
   const streakMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
-  const scratchDummyRef = useRef(new THREE.Object3D());
 
   const coreGeometry = useMemo(() => buildRotundaCoreGeometry(), []);
-  const streakGeometry = useMemo(() => new THREE.BoxGeometry(0.015, 0.015, 1.65), []);
+  const wormholeGeometry = useMemo(() => new THREE.CylinderGeometry(2.6, 0.55, 22, 32, 1, true), []);
+  const streakGeometry = useMemo(
+    () => (ENABLE_DESKTOP_STREAKS ? new THREE.BoxGeometry(0.015, 0.015, 1.65) : null),
+    [],
+  );
 
   const streakSeeds = useMemo<StreakSeed[]>(() => {
+    if (!ENABLE_DESKTOP_STREAKS) return [];
     const items: StreakSeed[] = [];
     for (let i = 0; i < BREACH_STREAK_COUNT; i++) {
       items.push({
@@ -261,11 +327,20 @@ export function ArenaParticles() {
     [],
   );
 
-  const streakMaterial = useMemo(
+  const wormholeMaterial = useMemo(
     () =>
-      new THREE.MeshBasicMaterial({
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uBreachIntensity: { value: 0 },
+          uTravelPhase: { value: 0 },
+          uBrass: { value: new THREE.Color('#C69B6D') },
+          uCyan: { value: new THREE.Color('#38BDF8') },
+        },
+        vertexShader: wormholeVertexShader,
+        fragmentShader: wormholeFragmentShader,
+        side: THREE.BackSide,
         transparent: true,
-        opacity: 0,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         toneMapped: false,
@@ -273,16 +348,29 @@ export function ArenaParticles() {
     [],
   );
 
+  const streakMaterial = useMemo(
+    () =>
+      ENABLE_DESKTOP_STREAKS
+        ? new THREE.MeshBasicMaterial({
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            toneMapped: false,
+          })
+        : null,
+    [],
+  );
+
   useEffect(() => {
     coreMatRef.current = coreMaterial;
+    wormholeMatRef.current = wormholeMaterial;
     streakMatRef.current = streakMaterial;
 
     const mesh = streakMeshRef.current;
-    if (mesh) {
-      const cyan = new THREE.Color('#38BDF8');
-      const brass = new THREE.Color('#C69B6D');
+    if (ENABLE_DESKTOP_STREAKS && mesh) {
       for (let i = 0; i < streakSeeds.length; i++) {
-        mesh.setColorAt(i, streakSeeds[i].isCyan ? cyan : brass);
+        mesh.setColorAt(i, streakSeeds[i].isCyan ? STREAK_CYAN : STREAK_BRASS);
       }
       if (mesh.instanceColor) {
         mesh.instanceColor.needsUpdate = true;
@@ -291,14 +379,24 @@ export function ArenaParticles() {
 
     return () => {
       coreGeometry.dispose();
-      streakGeometry.dispose();
+      wormholeGeometry.dispose();
       coreMaterial.dispose();
-      streakMaterial.dispose();
+      wormholeMaterial.dispose();
+      streakGeometry?.dispose();
+      streakMaterial?.dispose();
     };
-  }, [coreGeometry, coreMaterial, streakGeometry, streakMaterial, streakSeeds]);
+  }, [
+    coreGeometry,
+    coreMaterial,
+    streakGeometry,
+    streakMaterial,
+    streakSeeds,
+    wormholeGeometry,
+    wormholeMaterial,
+  ]);
 
   useFrame((state, delta) => {
-    const eased = sanctuaryStore.easedProgress;
+    const visual = sanctuaryStore.visualProgress;
     const breach = sanctuaryStore.breachIntensity;
     const dt = Math.min(delta, 0.05);
 
@@ -309,7 +407,7 @@ export function ArenaParticles() {
     const corePoints = corePointsRef.current;
     const coreMat = coreMatRef.current;
     if (corePoints && coreMat) {
-      const coreVisible = eased < 0.52;
+      const coreVisible = visual < 0.52;
       corePoints.visible = coreVisible;
       if (coreVisible) {
         coreMat.uniforms.uPixelRatio.value = Math.min(viewport.dpr || 1, 1.5);
@@ -318,38 +416,53 @@ export function ArenaParticles() {
       }
     }
 
-    // Cohesive 160-filament Z-stretched brass/cyan streak tunnel during active Breach window
-    const streakMesh = streakMeshRef.current;
-    const streakMat = streakMatRef.current;
-    if (streakMesh && streakMat) {
-      const streakActive =
-        !reducedMotionRef.current && breach > 0.05 && eased < 0.52;
-      streakMesh.visible = streakActive;
+    // 1-draw-call GLSL Quantum Wormhole Tunnel (phase-locked to visualProgress)
+    const wormholeMesh = wormholeMeshRef.current;
+    const wormholeMat = wormholeMatRef.current;
+    if (wormholeMesh && wormholeMat) {
+      const wormholeActive = breach > 0.01 && visual < 0.51;
+      wormholeMesh.visible = wormholeActive;
+      if (wormholeActive) {
+        wormholeMat.uniforms.uTime.value = elapsedRef.current;
+        wormholeMat.uniforms.uBreachIntensity.value = breach;
+        wormholeMat.uniforms.uTravelPhase.value =
+          elapsedRef.current * (1.2 + breach * 2.4) + visual * 12.0;
+      }
+    }
 
-      if (streakActive) {
-        Reflect.set(streakMat, 'opacity', THREE.MathUtils.clamp(breach * 0.72, 0, 0.72));
-        const cam = state.camera.position;
-        const dummy = scratchDummyRef.current;
-        const zStretch = 0.75 + breach * 2.25;
-        const span = 15.0;
+    // Desktop-only 160-filament Z-stretched brass/cyan streak tunnel during active Breach window
+    if (ENABLE_DESKTOP_STREAKS) {
+      const streakMesh = streakMeshRef.current;
+      const streakMat = streakMatRef.current;
+      if (streakMesh && streakMat) {
+        const streakActive =
+          !reducedMotionRef.current && breach > 0.05 && visual < 0.52;
+        streakMesh.visible = streakActive;
 
-        for (let i = 0; i < streakSeeds.length; i++) {
-          const s = streakSeeds[i];
-          const spiral = s.angle + elapsedRef.current * 0.25 + breach * 0.45;
-          const r = s.radius * (1.0 - breach * 0.16);
-          const travel = (s.zOffset + elapsedRef.current * s.speed * (0.8 + breach * 1.4)) % 1;
-          const z = cam.z - span + travel * (span + 2.5);
+        if (streakActive) {
+          Reflect.set(streakMat, 'opacity', THREE.MathUtils.clamp(breach * 0.72, 0, 0.72));
+          const cam = state.camera.position;
+          const zStretch = 0.75 + breach * 2.25;
+          const span = 15.0;
 
-          dummy.position.set(
-            cam.x * 0.65 + Math.cos(spiral) * r,
-            cam.y + Math.sin(spiral) * r * 0.78,
-            z,
-          );
-          dummy.scale.set(1.0, 1.0, s.lengthWeight * zStretch);
-          dummy.updateMatrix();
-          streakMesh.setMatrixAt(i, dummy.matrix);
+          for (let i = 0; i < streakSeeds.length; i++) {
+            const s = streakSeeds[i];
+            const spiral = s.angle + elapsedRef.current * 0.25 + breach * 0.45;
+            const r = s.radius * (1.0 - breach * 0.16);
+            const travel = (s.zOffset + elapsedRef.current * s.speed * (0.8 + breach * 1.4)) % 1;
+            const z = cam.z - span + travel * (span + 2.5);
+
+            SCRATCH_STREAK_DUMMY.position.set(
+              cam.x * 0.65 + Math.cos(spiral) * r,
+              cam.y + Math.sin(spiral) * r * 0.78,
+              z,
+            );
+            SCRATCH_STREAK_DUMMY.scale.set(1.0, 1.0, s.lengthWeight * zStretch);
+            SCRATCH_STREAK_DUMMY.updateMatrix();
+            streakMesh.setMatrixAt(i, SCRATCH_STREAK_DUMMY.matrix);
+          }
+          streakMesh.instanceMatrix.needsUpdate = true;
         }
-        streakMesh.instanceMatrix.needsUpdate = true;
       }
     }
   });
@@ -364,14 +477,27 @@ export function ArenaParticles() {
         frustumCulled={false}
         renderOrder={3}
       />
-      <instancedMesh
-        ref={streakMeshRef}
-        name="breach-streak-tunnel"
-        args={[streakGeometry, streakMaterial, BREACH_STREAK_COUNT]}
+      <mesh
+        ref={wormholeMeshRef}
+        name="quantum-wormhole-tunnel"
+        geometry={wormholeGeometry}
+        material={wormholeMaterial}
+        position={[0, 1.48, -14.5]}
+        rotation={[Math.PI / 2, 0, 0]}
         visible={false}
         frustumCulled={false}
         renderOrder={4}
       />
+      {ENABLE_DESKTOP_STREAKS && streakGeometry && streakMaterial && (
+        <instancedMesh
+          ref={streakMeshRef}
+          name="breach-streak-tunnel"
+          args={[streakGeometry, streakMaterial, BREACH_STREAK_COUNT]}
+          visible={false}
+          frustumCulled={false}
+          renderOrder={4}
+        />
+      )}
     </group>
   );
 }

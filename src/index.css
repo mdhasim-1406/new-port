@@ -23,6 +23,7 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     overscroll-behavior: none;
+    overscroll-behavior-y: none;
   }
 
   body {
@@ -30,6 +31,8 @@
     background-color: var(--bg-void);
     color: var(--ink-primary);
     overflow-x: hidden;
+    overscroll-behavior-y: none;
+    touch-action: pan-y;
   }
 
   ::selection {
@@ -38,10 +41,32 @@
   }
 }
 
+/* Address-bar-locked fixed WebGL viewport (100vh fallback before 100lvh) */
+.sanctuary-viewport-lock {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100lvh;
+}
+
+/* Interactive HUD safe viewport bounded to 100svh + safe-area insets */
+.sanctuary-hud-safe {
+  height: 100vh;
+  height: 100svh;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+
 /* Whisper-thin 2% optical film grain overlay to prevent 8-bit fog banding */
 .studio-grain {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100lvh;
   z-index: 35;
   pointer-events: none;
   opacity: 0.022;

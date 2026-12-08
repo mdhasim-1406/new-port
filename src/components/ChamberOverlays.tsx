@@ -8,11 +8,11 @@ import {
   flyToChamber,
   focusRotundaIndex,
   openProjectByIndex,
+  resolveChamberForProgress,
   sanctuaryStore,
   setHoveredCapabilityIndex,
   setHoveredContactAction,
   stepRotunda,
-  subscribeActiveChamber,
   subscribeActiveProjectIndex,
   subscribeIndexOpen,
   subscribeInspectedProject,
@@ -39,7 +39,7 @@ function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: bool
     let pointerMoved = false;
 
     const syncThresholdFade = () => {
-      const p = sanctuaryStore.easedProgress;
+      const p = sanctuaryStore.visualProgress;
       // Smoothly fade headline & enter cue out across 0.005 -> 0.032 BEFORE iris opens wide
       const fadeT = Math.min(1, Math.max(0, (p - 0.005) / (0.032 - 0.005)));
       const smoothFade = fadeT * fadeT * (3 - 2 * fadeT);
@@ -81,7 +81,7 @@ function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: bool
       animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
       exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
-      className="pointer-events-none relative flex h-full w-full items-center justify-center px-[var(--gutter)]"
+      className="pointer-events-none relative flex h-[100svh] w-full items-center justify-center px-[var(--gutter)] pt-14 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:pt-0 md:pb-0"
     >
       <div
         ref={heroBlockRef}
@@ -97,7 +97,7 @@ function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: bool
 
       <div
         ref={cueRef}
-        className="fixed bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 sm:bottom-9"
+        className="fixed bottom-0 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:bottom-4"
       >
         <p
           ref={pointerCueRef}
@@ -114,7 +114,7 @@ function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: bool
               ? undefined
               : { duration: 2.6, repeat: Number.POSITIVE_INFINITY, ease: 'easeInOut' }
           }
-          className="cursor-pointer font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-brass)] sm:text-[11px]"
+          className="inline-flex min-h-[36px] cursor-pointer items-center px-3 font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-brass)] sm:text-[11px]"
         >
           SCROLL TO ENTER ↓
         </motion.button>
@@ -180,8 +180,8 @@ function RotundaPlaqueChamber({
         <span aria-hidden="true">›</span>
       </button>
 
-      {/* Museum Plaque: bare typography over dark mist, lower-left on md+, lower 45% on mobile */}
-      <div className="pointer-events-auto fixed inset-x-5 bottom-5 max-h-[45svh] border-t border-[var(--hairline)] pt-3.5 [text-shadow:0_2px_18px_rgba(16,19,18,0.92)] md:inset-x-auto md:bottom-8 md:left-[var(--gutter)] md:max-h-none md:w-full md:max-w-[400px] md:pt-4">
+      {/* Museum Plaque: bare typography over dark mist, lower-left on md+, lower 48svh on mobile */}
+      <div className="pointer-events-auto fixed inset-x-5 bottom-0 max-h-[48svh] touch-pan-y overscroll-contain overflow-y-auto border-t border-[var(--hairline)] pt-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] [text-shadow:0_2px_18px_rgba(16,19,18,0.92)] md:inset-x-auto md:bottom-8 md:left-[var(--gutter)] md:max-h-none md:w-full md:max-w-[400px] md:overflow-visible md:pt-4 md:pb-0">
         <AnimatePresence mode="wait">
           <motion.div
             key={project.id}
@@ -218,7 +218,7 @@ function RotundaPlaqueChamber({
           <button
             type="button"
             onClick={() => openProjectByIndex(activeProjectIndex)}
-            className="inline-flex cursor-pointer items-center gap-2 border border-[var(--ink-primary)] bg-[var(--ink-primary)] px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--bg-void)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:bg-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)] sm:text-[11px]"
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 border border-[var(--ink-primary)] bg-[var(--ink-primary)] px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--bg-void)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:bg-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)] sm:text-[11px]"
           >
             <span>INSPECT CASE STUDY →</span>
           </button>
@@ -229,7 +229,7 @@ function RotundaPlaqueChamber({
                 type="button"
                 onClick={() => stepRotunda(-1)}
                 aria-label="Previous project relic"
-                className="cursor-pointer border-r border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)] focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-[var(--signal-brass)]"
+                className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center border-r border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)] focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-[var(--signal-brass)]"
               >
                 ←
               </button>
@@ -237,7 +237,7 @@ function RotundaPlaqueChamber({
                 type="button"
                 onClick={() => stepRotunda(1)}
                 aria-label="Next project relic"
-                className="cursor-pointer px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)] focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-[var(--signal-brass)]"
+                className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)] focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-[var(--signal-brass)]"
               >
                 →
               </button>
@@ -254,7 +254,7 @@ function RotundaPlaqueChamber({
                     aria-selected={isSelected}
                     aria-label={`Focus ${item.title}`}
                     onClick={() => focusRotundaIndex(idx)}
-                    className={`cursor-pointer border-b px-1.5 py-1 font-mono text-[10px] tracking-[0.12em] transition-colors duration-200 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)] ${
+                    className={`inline-flex min-h-[36px] min-w-[28px] cursor-pointer items-center justify-center border-b px-1.5 py-1 font-mono text-[10px] tracking-[0.12em] transition-colors duration-200 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)] ${
                       isSelected
                         ? 'border-[var(--signal-ember)] text-[var(--signal-brass)]'
                         : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
@@ -303,7 +303,7 @@ function QuantumFieldChamber({
       animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
       exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
-      className="pointer-events-none relative flex h-full w-full items-center justify-center px-[var(--gutter)]"
+      className="pointer-events-none relative flex h-[100svh] w-full items-center justify-center px-[var(--gutter)] pt-14 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:pt-0 md:pb-0"
     >
       <QuantumAIConsole
         quantumBeat={quantumBeat}
@@ -345,9 +345,9 @@ function ContactRealmChamber({ prefersReducedMotion }: { prefersReducedMotion: b
       animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
       exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
-      className="pointer-events-none relative flex h-full w-full flex-col justify-end px-[var(--gutter)] pb-14 md:justify-center md:pb-0"
+      className="pointer-events-none relative flex h-[100svh] w-full flex-col justify-end px-[var(--gutter)] pt-16 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:justify-center md:pt-0 md:pb-0"
     >
-      <div className="mx-auto flex w-full max-w-[500px] flex-col items-center bg-[radial-gradient(ellipse_68%_60%_at_50%_50%,rgba(7,11,14,0.72)_0%,rgba(7,11,14,0.3)_64%,rgba(7,11,14,0)_100%)] px-4 py-5 text-center [text-shadow:0_2px_20px_rgba(7,11,14,0.92)] md:mx-0 md:w-[48%] md:items-start md:px-0 md:py-8 md:text-left">
+      <div className="mx-auto flex max-h-[calc(100svh-5.5rem)] w-full max-w-[500px] touch-pan-y overscroll-contain flex-col items-center overflow-y-auto bg-[radial-gradient(ellipse_68%_60%_at_50%_50%,rgba(7,11,14,0.72)_0%,rgba(7,11,14,0.3)_64%,rgba(7,11,14,0)_100%)] px-4 py-5 text-center [text-shadow:0_2px_20px_rgba(7,11,14,0.92)] md:mx-0 md:max-h-none md:w-[48%] md:items-start md:overflow-visible md:px-0 md:py-8 md:text-left">
         <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--signal-brass)] sm:text-[11px]">
           03 / CONTACT REALM · {PROFILE.location.toUpperCase()}
         </p>
@@ -375,7 +375,7 @@ function ContactRealmChamber({ prefersReducedMotion }: { prefersReducedMotion: b
             rel="noopener noreferrer"
             onMouseEnter={() => setHoveredContactAction('github')}
             onMouseLeave={() => setHoveredContactAction(null)}
-            className="inline-flex items-center gap-1.5 border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)]"
           >
             <span>GITHUB</span>
             <span aria-hidden="true">↗</span>
@@ -387,7 +387,7 @@ function ContactRealmChamber({ prefersReducedMotion }: { prefersReducedMotion: b
             rel="noopener noreferrer"
             onMouseEnter={() => setHoveredContactAction('linkedin')}
             onMouseLeave={() => setHoveredContactAction(null)}
-            className="inline-flex items-center gap-1.5 border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)]"
           >
             <span>LINKEDIN</span>
             <span aria-hidden="true">↗</span>
@@ -399,7 +399,7 @@ function ContactRealmChamber({ prefersReducedMotion }: { prefersReducedMotion: b
             rel="noopener noreferrer"
             onMouseEnter={() => setHoveredContactAction('resume')}
             onMouseLeave={() => setHoveredContactAction(null)}
-            className="inline-flex items-center gap-1.5 border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)]"
           >
             <span>RÉSUMÉ</span>
             <span aria-hidden="true">↗</span>
@@ -422,7 +422,7 @@ function ContactRealmChamber({ prefersReducedMotion }: { prefersReducedMotion: b
           onClick={() => flyToChamber(0)}
           onMouseEnter={() => setHoveredContactAction('return')}
           onMouseLeave={() => setHoveredContactAction(null)}
-          className="pointer-events-auto mt-5 cursor-pointer border-b border-[var(--hairline)] pb-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--ink-muted)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-brass)] md:mt-7 sm:text-[11px]"
+          className="pointer-events-auto mt-5 inline-flex min-h-[36px] cursor-pointer items-center border-b border-[var(--hairline)] pb-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--ink-muted)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-brass)] md:mt-7 sm:text-[11px]"
         >
           RETURN TO THRESHOLD ↑
         </button>
@@ -430,7 +430,7 @@ function ContactRealmChamber({ prefersReducedMotion }: { prefersReducedMotion: b
         <button
           type="button"
           onClick={() => triggerQuantumCollapse()}
-          className="pointer-events-auto mt-3 cursor-pointer font-mono text-[9px] uppercase tracking-[0.13em] text-[var(--ink-muted)]/80 transition-colors duration-200 hover:text-[var(--ink-primary)] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-brass)] sm:text-[9.5px]"
+          className="pointer-events-auto mt-2 inline-flex min-h-[36px] cursor-pointer items-center font-mono text-[9px] uppercase tracking-[0.13em] text-[var(--ink-muted)]/80 transition-colors duration-200 hover:text-[var(--ink-primary)] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-brass)] sm:text-[9.5px]"
         >
           HOVER ACTIONS TO ARTICULATE CRYOSTAT · CLICK CORE TO COLLAPSE WAVE
         </button>
@@ -441,8 +441,8 @@ function ContactRealmChamber({ prefersReducedMotion }: { prefersReducedMotion: b
 
 export function ChamberOverlays() {
   const prefersReducedMotion = Boolean(useReducedMotion());
-  const [activeChamber, setActiveChamberState] = useState<ChamberIndex>(
-    () => sanctuaryStore.activeChamber,
+  const [activeChamber, setActiveChamberState] = useState<ChamberIndex>(() =>
+    resolveChamberForProgress(sanctuaryStore.visualProgress),
   );
   const [activeProjectIndex, setActiveProjectIndexState] = useState<ProjectIndex>(
     () => sanctuaryStore.activeProjectIndex,
@@ -460,18 +460,17 @@ export function ChamberOverlays() {
     () => sanctuaryStore.isIndexOpen,
   );
   const [quantumFieldReady, setQuantumFieldReady] = useState<boolean>(
-    () => sanctuaryStore.easedProgress >= 0.52,
+    () => sanctuaryStore.visualProgress >= 0.52,
   );
   const [quantumBeat, setQuantumBeat] = useState<QuantumBeatId>(() =>
-    sanctuaryStore.easedProgress >= 0.67 ? 'principles' : 'capabilities',
+    sanctuaryStore.visualProgress >= 0.67 ? 'principles' : 'capabilities',
   );
   const [transitionSilenced, setTransitionSilenced] = useState<boolean>(
-    () => sanctuaryStore.easedProgress > 0.44 && sanctuaryStore.easedProgress < 0.52,
+    () => sanctuaryStore.visualProgress > 0.44 && sanctuaryStore.visualProgress < 0.52,
   );
 
   useEffect(() => {
     const unsubs = [
-      subscribeActiveChamber(setActiveChamberState),
       subscribeActiveProjectIndex(setActiveProjectIndexState),
       subscribeRotundaHovered(setIsRotundaHoveredState),
       subscribeRotundaInteracted(setHasInteractedState),
@@ -485,21 +484,27 @@ export function ChamberOverlays() {
     };
   }, []);
 
-  // Strict transition silence during the 0.44..0.52 Quantum Breach Event Horizon
-  // plus continuous Beat 02-A (0.52-0.67) <-> Beat 02-B (0.67-0.82) tracking
+  // Strict phase-lock to visualProgress during the 0.44..0.52 Quantum Breach Event Horizon
+  // plus continuous Chamber 00..03 & Beat 02-A (0.52-0.67) <-> Beat 02-B (0.67-0.82) tracking
   useEffect(() => {
     let rafId = 0;
-    let lastReady = sanctuaryStore.easedProgress >= 0.52;
+    let lastChamber = resolveChamberForProgress(sanctuaryStore.visualProgress);
+    let lastReady = sanctuaryStore.visualProgress >= 0.52;
     let lastSilenced =
-      sanctuaryStore.easedProgress > 0.44 && sanctuaryStore.easedProgress < 0.52;
+      sanctuaryStore.visualProgress > 0.44 && sanctuaryStore.visualProgress < 0.52;
     let lastBeat: QuantumBeatId =
-      sanctuaryStore.easedProgress >= 0.67 ? 'principles' : 'capabilities';
+      sanctuaryStore.visualProgress >= 0.67 ? 'principles' : 'capabilities';
 
     const watchThreshold = () => {
-      const p = sanctuaryStore.easedProgress;
+      const p = sanctuaryStore.visualProgress;
+      const nextChamber = resolveChamberForProgress(p);
       const nextReady = p >= 0.52;
       const nextSilenced = p > 0.44 && p < 0.52;
       const nextBeat: QuantumBeatId = p >= 0.67 ? 'principles' : 'capabilities';
+      if (nextChamber !== lastChamber) {
+        lastChamber = nextChamber;
+        setActiveChamberState(nextChamber);
+      }
       if (nextReady !== lastReady) {
         lastReady = nextReady;
         setQuantumFieldReady(nextReady);
@@ -522,7 +527,7 @@ export function ChamberOverlays() {
   const isOverlayHidden = inspectedProjectId !== null || isIndexOpen || transitionSilenced;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20">
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[100svh]">
       <AnimatePresence mode="wait">
         {!isOverlayHidden && activeChamber === 0 && (
           <ThresholdChamber prefersReducedMotion={prefersReducedMotion} />

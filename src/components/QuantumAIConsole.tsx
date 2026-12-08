@@ -287,7 +287,7 @@ export function QuantumAIConsole({
               type="button"
               onClick={() => handleSelectBeat('capabilities')}
               aria-pressed={activeBeat === 'capabilities'}
-              className={`cursor-pointer border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors sm:text-[10px] ${
+              className={`inline-flex min-h-[38px] cursor-pointer items-center border px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors sm:min-h-[36px] sm:px-3 sm:text-[10px] ${
                 activeBeat === 'capabilities'
                   ? 'border-[#C69B6D] bg-[rgba(198,155,109,0.14)] text-[#EAE6DF]'
                   : 'border-[var(--hairline)] text-[var(--ink-muted)] hover:border-[rgba(198,155,109,0.45)] hover:text-[#EAE6DF]'
@@ -300,7 +300,7 @@ export function QuantumAIConsole({
               type="button"
               onClick={() => handleSelectBeat('principles')}
               aria-pressed={activeBeat === 'principles'}
-              className={`cursor-pointer border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors sm:text-[10px] ${
+              className={`inline-flex min-h-[38px] cursor-pointer items-center border px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors sm:min-h-[36px] sm:px-3 sm:text-[10px] ${
                 activeBeat === 'principles'
                   ? 'border-[#38BDF8] bg-[rgba(56,189,248,0.12)] text-[#EAE6DF]'
                   : 'border-[var(--hairline)] text-[var(--ink-muted)] hover:border-[rgba(56,189,248,0.45)] hover:text-[#EAE6DF]'
@@ -313,7 +313,7 @@ export function QuantumAIConsole({
               type="button"
               onClick={handleReplay}
               aria-label="Replay AI telemetry stream"
-              className="cursor-pointer border border-[var(--hairline)] px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-[#C69B6D] transition-colors hover:border-[#C69B6D] hover:bg-[rgba(198,155,109,0.12)] sm:text-[10px]"
+              className="inline-flex min-h-[38px] cursor-pointer items-center border border-[var(--hairline)] px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[#C69B6D] transition-colors hover:border-[#C69B6D] hover:bg-[rgba(198,155,109,0.12)] sm:min-h-[36px] sm:px-3 sm:text-[10px]"
             >
               ↻ REPLAY
             </button>
@@ -334,7 +334,7 @@ export function QuantumAIConsole({
         ref={readoutRef}
         key={`${activeBeat}-${replayNonce}`}
         data-total-words={totalTokens}
-        className="mt-3 max-h-[68vh] overflow-y-auto overflow-x-hidden pr-1 md:max-h-none md:overflow-visible md:pr-0"
+        className="mt-3 max-h-[62svh] touch-pan-y overscroll-contain overflow-y-auto overflow-x-hidden pr-1 [-webkit-overflow-scrolling:touch] md:max-h-none md:overflow-visible md:overscroll-auto md:pr-0"
       >
         <p
           ref={bootLineRef}

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DEVICE_TIER } from '../../lib/deviceTier';
 
 export type AegisBadgeKey = 'context' | 'tool' | 'state' | 'recovery';
 export type FraudShieldCardKey = 'chart' | 'card' | 'rupee' | 'alert';
@@ -24,11 +25,15 @@ function createCanvas(width: number, height: number): {
   ctx: CanvasRenderingContext2D;
 } | null {
   if (typeof document === 'undefined') return null;
+  const scale = DEVICE_TIER.hologramTextureScale;
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
+  if (scale !== 1) {
+    ctx.scale(scale, scale);
+  }
   return { canvas, ctx };
 }
 

@@ -3,6 +3,7 @@ import { useGLTF } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { DEVICE_TIER } from '../lib/deviceTier';
 import { sanctuaryStore, triggerQuantumCollapse } from '../lib/sanctuaryStore';
 import { GLSL_SIMPLEX_2D } from './shaders/glslNoise';
 import { useReducedMotionRef } from './shaders/motionPreference';
@@ -15,11 +16,16 @@ const PYLON_HALF_WIDTH = 8.2;
 const PYLON_CANT_RAD = 0.14;
 const DECK_NAMES = ['Deck_01', 'Deck_02', 'Deck_03', 'Deck_04', 'Deck_05'] as const;
 const DECK_ARTICULATE_OFFSETS = [0.16, 0.08, 0.0, -0.08, -0.16] as const;
-const MOTE_COUNT = 240;
+const MOTE_COUNT = DEVICE_TIER.cryoMoteCount;
 
 const SLIT_CYAN = new THREE.Color('#29AEE8');
 const SLIT_BRASS = new THREE.Color('#D9B07E');
 const CRYO_SLIT_BASE = new THREE.Color('#143B4D');
+
+const SCRATCH_CORE_POS = new THREE.Vector3(2.15, 0.35, -34.0);
+const SCRATCH_PYLON_DUMMY = new THREE.Object3D();
+const SCRATCH_PART_MATRIX = new THREE.Matrix4();
+const SCRATCH_SLIT_COLOR = new THREE.Color();
 
 type ExtendGLTFLoader = NonNullable<Parameters<typeof useGLTF>[3]>;
 const extendMeshoptLoader: ExtendGLTFLoader = (loader) => {
@@ -291,10 +297,6 @@ export function QuantumRealm() {
   const deckArticulateRef = useRef(0);
   const pulseSpeedRef = useRef(1.0);
   const doorSlideRef = useRef(0);
-  const scratchCorePosRef = useRef(new THREE.Vector3(2.15, 0.35, -34.0));
-  const scratchDummyRef = useRef(new THREE.Object3D());
-  const scratchPartMatrixRef = useRef(new THREE.Matrix4());
-  const scratchColorRef = useRef(new THREE.Color());
 
   const floorGeo = useMemo(() => new THREE.PlaneGeometry(84, 92, 64, 64), []);
   const horizonGeo = useMemo(() => new THREE.PlaneGeometry(64, 28), []);
@@ -461,38 +463,54 @@ export function QuantumRealm() {
     cryoShaftMatRef.current = materials.cryoShaftMat;
     motesMatRef.current = materials.motesMat;
 
-    const dummy = scratchDummyRef.current;
-    const initCol = scratchColorRef.current.copy(SLIT_CYAN).multiplyScalar(0.95);
+    const initCol = SCRATCH_SLIT_COLOR.copy(SLIT_CYAN).multiplyScalar(0.95);
     const bodyInst = bodyInstRef.current;
     const brassInst = brassInstRef.current;
     const slitInst = slitInstRef.current;
 
     if (bodyInst && brassInst && slitInst) {
-      const partMat = scratchPartMatrixRef.current;
       for (let i = 0; i < PYLON_Z_STATIONS.length; i++) {
         const z = PYLON_Z_STATIONS[i];
 
-        dummy.position.set(-PYLON_HALF_WIDTH, -2.4, z);
-        dummy.rotation.set(0, -PYLON_CANT_RAD, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        partMat.multiplyMatrices(dummy.matrix, instancedPylonData.bodyLocalMatrix);
-        bodyInst.setMatrixAt(i * 2, partMat);
-        partMat.multiplyMatrices(dummy.matrix, instancedPylonData.brassLocalMatrix);
-        brassInst.setMatrixAt(i * 2, partMat);
-        partMat.multiplyMatrices(dummy.matrix, instancedPylonData.slitLocalMatrix);
-        slitInst.setMatrixAt(i * 2, partMat);
+        SCRATCH_PYLON_DUMMY.position.set(-PYLON_HALF_WIDTH, -2.4, z);
+        SCRATCH_PYLON_DUMMY.rotation.set(0, -PYLON_CANT_RAD, 0);
+        SCRATCH_PYLON_DUMMY.scale.set(1, 1, 1);
+        SCRATCH_PYLON_DUMMY.updateMatrix();
+        SCRATCH_PART_MATRIX.multiplyMatrices(
+          SCRATCH_PYLON_DUMMY.matrix,
+          instancedPylonData.bodyLocalMatrix,
+        );
+        bodyInst.setMatrixAt(i * 2, SCRATCH_PART_MATRIX);
+        SCRATCH_PART_MATRIX.multiplyMatrices(
+          SCRATCH_PYLON_DUMMY.matrix,
+          instancedPylonData.brassLocalMatrix,
+        );
+        brassInst.setMatrixAt(i * 2, SCRATCH_PART_MATRIX);
+        SCRATCH_PART_MATRIX.multiplyMatrices(
+          SCRATCH_PYLON_DUMMY.matrix,
+          instancedPylonData.slitLocalMatrix,
+        );
+        slitInst.setMatrixAt(i * 2, SCRATCH_PART_MATRIX);
         slitInst.setColorAt(i * 2, initCol);
 
-        dummy.position.set(PYLON_HALF_WIDTH, -2.4, z);
-        dummy.rotation.set(0, Math.PI + PYLON_CANT_RAD, 0);
-        dummy.updateMatrix();
-        partMat.multiplyMatrices(dummy.matrix, instancedPylonData.bodyLocalMatrix);
-        bodyInst.setMatrixAt(i * 2 + 1, partMat);
-        partMat.multiplyMatrices(dummy.matrix, instancedPylonData.brassLocalMatrix);
-        brassInst.setMatrixAt(i * 2 + 1, partMat);
-        partMat.multiplyMatrices(dummy.matrix, instancedPylonData.slitLocalMatrix);
-        slitInst.setMatrixAt(i * 2 + 1, partMat);
+        SCRATCH_PYLON_DUMMY.position.set(PYLON_HALF_WIDTH, -2.4, z);
+        SCRATCH_PYLON_DUMMY.rotation.set(0, Math.PI + PYLON_CANT_RAD, 0);
+        SCRATCH_PYLON_DUMMY.updateMatrix();
+        SCRATCH_PART_MATRIX.multiplyMatrices(
+          SCRATCH_PYLON_DUMMY.matrix,
+          instancedPylonData.bodyLocalMatrix,
+        );
+        bodyInst.setMatrixAt(i * 2 + 1, SCRATCH_PART_MATRIX);
+        SCRATCH_PART_MATRIX.multiplyMatrices(
+          SCRATCH_PYLON_DUMMY.matrix,
+          instancedPylonData.brassLocalMatrix,
+        );
+        brassInst.setMatrixAt(i * 2 + 1, SCRATCH_PART_MATRIX);
+        SCRATCH_PART_MATRIX.multiplyMatrices(
+          SCRATCH_PYLON_DUMMY.matrix,
+          instancedPylonData.slitLocalMatrix,
+        );
+        slitInst.setMatrixAt(i * 2 + 1, SCRATCH_PART_MATRIX);
         slitInst.setColorAt(i * 2 + 1, initCol);
       }
       bodyInst.instanceMatrix.needsUpdate = true;
@@ -580,12 +598,12 @@ export function QuantumRealm() {
   }, [cryoScene, cryoShaftGeo, floorGeo, horizonGeo, instancedPylonData, materials, motesGeo]);
 
   useFrame((state, delta) => {
-    const eased = sanctuaryStore.easedProgress;
+    const visual = sanctuaryStore.visualProgress;
 
     if (realmRootRef.current) {
-      realmRootRef.current.visible = eased >= 0.48;
+      realmRootRef.current.visible = visual >= 0.48;
     }
-    if (eased < 0.48) return;
+    if (visual < 0.48) return;
 
     const dt = Math.min(delta, 0.05);
     const reduced = reducedMotionRef.current;
@@ -602,20 +620,19 @@ export function QuantumRealm() {
         ? elapsedRef.current - collapseStartShaderTimeRef.current
         : -10;
 
-    // Strict Act 03 gating (visible only when eased >= 0.77 -> zero photobomb behind Beat 02-B at 0.74!)
+    // Strict Act 03 gating (visible only when visual >= 0.77 -> zero photobomb behind Beat 02-B at 0.74!)
     const desktopWeight = smoothstep(768, 1024, size.width);
-    const corePos = scratchCorePosRef.current;
-    const cryostatVisible = eased >= 0.77;
-    const cryostatEntryOffset = (1 - smoothstep(0.77, 0.85, eased)) * 1.8;
+    const cryostatVisible = visual >= 0.77;
+    const cryostatEntryOffset = (1 - smoothstep(0.77, 0.85, visual)) * 1.8;
 
-    corePos.set(
+    SCRATCH_CORE_POS.set(
       THREE.MathUtils.lerp(0.0, 2.15, desktopWeight),
       THREE.MathUtils.lerp(2.15, 0.35, desktopWeight) + cryostatEntryOffset,
       -34.0,
     );
     if (cryostatGroupRef.current) {
       cryostatGroupRef.current.visible = cryostatVisible;
-      cryostatGroupRef.current.position.copy(corePos);
+      cryostatGroupRef.current.position.copy(SCRATCH_CORE_POS);
       cryostatGroupRef.current.scale.setScalar(THREE.MathUtils.lerp(0.88, 1.28, desktopWeight));
     }
 
@@ -623,12 +640,12 @@ export function QuantumRealm() {
     if (fMat) {
       fMat.uniforms.uTime.value = elapsedRef.current;
       fMat.uniforms.uCollapseAge.value = collapseAge;
-      fMat.uniforms.uCoreXZ.value.set(corePos.x, corePos.z);
+      fMat.uniforms.uCoreXZ.value.set(SCRATCH_CORE_POS.x, SCRATCH_CORE_POS.z);
     }
 
     // Camera-tracking Chiaroscuro Corridor Grazing Rig
     const camZ = state.camera.position.z;
-    const corridorFade = 1 - smoothstep(0.76, 0.84, eased);
+    const corridorFade = 1 - smoothstep(0.76, 0.84, visual);
     if (corridorGrazingLeftRef.current) {
       corridorGrazingLeftRef.current.position.set(-5.2, 4.4, camZ - 5.5);
       corridorGrazingLeftRef.current.intensity = 10.5 * corridorFade;
@@ -643,9 +660,9 @@ export function QuantumRealm() {
     }
 
     // Instanced Pylon Matrix & Pulse Updates (strictly inside 0.50..0.88)
-    const corridorActive = eased >= 0.50 && eased <= 0.88;
+    const corridorActive = visual >= 0.50 && visual <= 0.88;
     if (corridorInstancedRef.current) {
-      corridorInstancedRef.current.visible = eased <= 0.88;
+      corridorInstancedRef.current.visible = visual <= 0.88;
     }
 
     if (corridorActive) {
@@ -656,7 +673,7 @@ export function QuantumRealm() {
         5.0,
         dt,
       );
-      const targetDoorSlide = smoothstep(0.70, 0.80, eased);
+      const targetDoorSlide = smoothstep(0.70, 0.80, visual);
       doorSlideRef.current = THREE.MathUtils.damp(
         doorSlideRef.current,
         targetDoorSlide,
@@ -669,9 +686,7 @@ export function QuantumRealm() {
       const slitInst = slitInstRef.current;
 
       if (bodyInst && brassInst && slitInst) {
-        const dummy = scratchDummyRef.current;
-        const partMat = scratchPartMatrixRef.current;
-        const col = scratchColorRef.current;
+        SCRATCH_PYLON_DUMMY.scale.set(1, 1, 1);
 
         for (let i = 0; i < PYLON_Z_STATIONS.length; i++) {
           const z = PYLON_Z_STATIONS[i];
@@ -683,35 +698,53 @@ export function QuantumRealm() {
               Math.sin(elapsedRef.current * 2.1 * pulseSpeedRef.current - i * 0.72);
           const intensity = capHovered ? 1.0 + phaseWave * 0.75 : 0.72 + phaseWave * 0.55;
 
-          col.copy(SLIT_CYAN);
+          SCRATCH_SLIT_COLOR.copy(SLIT_CYAN);
           if (capHovered) {
-            col.lerp(SLIT_BRASS, phaseWave * 0.62);
+            SCRATCH_SLIT_COLOR.lerp(SLIT_BRASS, phaseWave * 0.62);
           }
-          col.multiplyScalar(intensity);
+          SCRATCH_SLIT_COLOR.multiplyScalar(intensity);
 
           // Left pylon
-          dummy.position.set(-PYLON_HALF_WIDTH - slideOut, -2.4, z);
-          dummy.rotation.set(0, -PYLON_CANT_RAD, 0);
-          dummy.updateMatrix();
-          partMat.multiplyMatrices(dummy.matrix, instancedPylonData.bodyLocalMatrix);
-          bodyInst.setMatrixAt(i * 2, partMat);
-          partMat.multiplyMatrices(dummy.matrix, instancedPylonData.brassLocalMatrix);
-          brassInst.setMatrixAt(i * 2, partMat);
-          partMat.multiplyMatrices(dummy.matrix, instancedPylonData.slitLocalMatrix);
-          slitInst.setMatrixAt(i * 2, partMat);
-          slitInst.setColorAt(i * 2, col);
+          SCRATCH_PYLON_DUMMY.position.set(-PYLON_HALF_WIDTH - slideOut, -2.4, z);
+          SCRATCH_PYLON_DUMMY.rotation.set(0, -PYLON_CANT_RAD, 0);
+          SCRATCH_PYLON_DUMMY.updateMatrix();
+          SCRATCH_PART_MATRIX.multiplyMatrices(
+            SCRATCH_PYLON_DUMMY.matrix,
+            instancedPylonData.bodyLocalMatrix,
+          );
+          bodyInst.setMatrixAt(i * 2, SCRATCH_PART_MATRIX);
+          SCRATCH_PART_MATRIX.multiplyMatrices(
+            SCRATCH_PYLON_DUMMY.matrix,
+            instancedPylonData.brassLocalMatrix,
+          );
+          brassInst.setMatrixAt(i * 2, SCRATCH_PART_MATRIX);
+          SCRATCH_PART_MATRIX.multiplyMatrices(
+            SCRATCH_PYLON_DUMMY.matrix,
+            instancedPylonData.slitLocalMatrix,
+          );
+          slitInst.setMatrixAt(i * 2, SCRATCH_PART_MATRIX);
+          slitInst.setColorAt(i * 2, SCRATCH_SLIT_COLOR);
 
           // Right pylon
-          dummy.position.set(PYLON_HALF_WIDTH + slideOut, -2.4, z);
-          dummy.rotation.set(0, Math.PI + PYLON_CANT_RAD, 0);
-          dummy.updateMatrix();
-          partMat.multiplyMatrices(dummy.matrix, instancedPylonData.bodyLocalMatrix);
-          bodyInst.setMatrixAt(i * 2 + 1, partMat);
-          partMat.multiplyMatrices(dummy.matrix, instancedPylonData.brassLocalMatrix);
-          brassInst.setMatrixAt(i * 2 + 1, partMat);
-          partMat.multiplyMatrices(dummy.matrix, instancedPylonData.slitLocalMatrix);
-          slitInst.setMatrixAt(i * 2 + 1, partMat);
-          slitInst.setColorAt(i * 2 + 1, col);
+          SCRATCH_PYLON_DUMMY.position.set(PYLON_HALF_WIDTH + slideOut, -2.4, z);
+          SCRATCH_PYLON_DUMMY.rotation.set(0, Math.PI + PYLON_CANT_RAD, 0);
+          SCRATCH_PYLON_DUMMY.updateMatrix();
+          SCRATCH_PART_MATRIX.multiplyMatrices(
+            SCRATCH_PYLON_DUMMY.matrix,
+            instancedPylonData.bodyLocalMatrix,
+          );
+          bodyInst.setMatrixAt(i * 2 + 1, SCRATCH_PART_MATRIX);
+          SCRATCH_PART_MATRIX.multiplyMatrices(
+            SCRATCH_PYLON_DUMMY.matrix,
+            instancedPylonData.brassLocalMatrix,
+          );
+          brassInst.setMatrixAt(i * 2 + 1, SCRATCH_PART_MATRIX);
+          SCRATCH_PART_MATRIX.multiplyMatrices(
+            SCRATCH_PYLON_DUMMY.matrix,
+            instancedPylonData.slitLocalMatrix,
+          );
+          slitInst.setMatrixAt(i * 2 + 1, SCRATCH_PART_MATRIX);
+          slitInst.setColorAt(i * 2 + 1, SCRATCH_SLIT_COLOR);
         }
 
         bodyInst.instanceMatrix.needsUpdate = true;
@@ -741,7 +774,9 @@ export function QuantumRealm() {
     const articulate = deckArticulateRef.current;
 
     if (cryoKeyLightRef.current) {
-      cryoKeyLightRef.current.intensity = THREE.MathUtils.lerp(38, 48, articulate);
+      const baseKey = DEVICE_TIER.isConstrainedGPU ? 46 : 38;
+      const hoverKey = DEVICE_TIER.isConstrainedGPU ? 54 : 48;
+      cryoKeyLightRef.current.intensity = THREE.MathUtils.lerp(baseKey, hoverKey, articulate);
     }
 
     const rig = cryoRigRef.current;
@@ -878,36 +913,40 @@ export function QuantumRealm() {
       >
         <primitive object={cryoScene} />
 
-        {/* Dedicated 4-Point Museum Hero Photography Rig */}
+        {/* Dedicated 4-Point Desktop / 2-Point Constrained-GPU Museum Hero Lighting Rig */}
         <pointLight
           ref={cryoKeyLightRef}
           position={[-3.2, 2.6, 4.4]}
           color="#F8DCBA"
-          intensity={38}
+          intensity={DEVICE_TIER.isConstrainedGPU ? 46 : 38}
           distance={18}
           decay={1.35}
         />
         <pointLight
-          position={[3.6, 1.5, 3.6]}
-          color="#7BCBF2"
-          intensity={24}
-          distance={16}
-          decay={1.45}
-        />
-        <pointLight
           position={[1.6, 2.8, -3.6]}
           color="#38BDF8"
-          intensity={30}
+          intensity={DEVICE_TIER.isConstrainedGPU ? 36 : 30}
           distance={14}
           decay={1.5}
         />
-        <pointLight
-          position={[-0.9, -2.3, 2.4]}
-          color="#ECC694"
-          intensity={18}
-          distance={10}
-          decay={1.5}
-        />
+        {!DEVICE_TIER.isConstrainedGPU && (
+          <>
+            <pointLight
+              position={[3.6, 1.5, 3.6]}
+              color="#7BCBF2"
+              intensity={24}
+              distance={16}
+              decay={1.45}
+            />
+            <pointLight
+              position={[-0.9, -2.3, 2.4]}
+              color="#ECC694"
+              intensity={18}
+              distance={10}
+              decay={1.5}
+            />
+          </>
+        )}
 
         {/* Single-draw soft Fresnel overhead skylight shaft descending over Cryostat */}
         <mesh

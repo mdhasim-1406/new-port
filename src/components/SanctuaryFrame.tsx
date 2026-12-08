@@ -3,9 +3,9 @@ import { PROJECTS, PROFILE } from '../data/portfolio';
 import {
   CHAMBER_BANDS,
   flyToChamber,
+  resolveChamberForProgress,
   sanctuaryStore,
   setIndexOpen,
-  subscribeActiveChamber,
   subscribeActiveProjectIndex,
   subscribeIndexOpen,
   subscribeInspectedProject,
@@ -13,8 +13,8 @@ import {
 import type { ChamberIndex, ProjectId, ProjectIndex } from '../types/sanctuary';
 
 export function SanctuaryFrame() {
-  const [activeChamber, setActiveChamberState] = useState<ChamberIndex>(
-    () => sanctuaryStore.activeChamber,
+  const [activeChamber, setActiveChamberState] = useState<ChamberIndex>(() =>
+    resolveChamberForProgress(sanctuaryStore.visualProgress),
   );
   const [activeProjectIndex, setActiveProjectIndexState] = useState<ProjectIndex>(
     () => sanctuaryStore.activeProjectIndex,
@@ -25,16 +25,16 @@ export function SanctuaryFrame() {
   const [inspectedProjectId, setInspectedProjectIdState] = useState<ProjectId | null>(
     () => sanctuaryStore.inspectedProjectId,
   );
-  const [isBreaching, setIsBreaching] = useState(false);
+  const [isBreaching, setIsBreaching] = useState<boolean>(
+    () => sanctuaryStore.visualProgress >= 0.44 && sanctuaryStore.visualProgress < 0.52,
+  );
   const progressBarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const unsubChamber = subscribeActiveChamber(setActiveChamberState);
     const unsubProject = subscribeActiveProjectIndex(setActiveProjectIndexState);
     const unsubIndex = subscribeIndexOpen(setIsIndexOpenState);
     const unsubInspect = subscribeInspectedProject(setInspectedProjectIdState);
     return () => {
-      unsubChamber();
       unsubProject();
       unsubIndex();
       unsubInspect();
@@ -44,7 +44,9 @@ export function SanctuaryFrame() {
   useEffect(() => {
     let rafId = 0;
     let lastProgress = -1;
-    let lastBreaching = false;
+    let lastBreaching =
+      sanctuaryStore.visualProgress >= 0.44 && sanctuaryStore.visualProgress < 0.52;
+    let lastChamber = resolveChamberForProgress(sanctuaryStore.visualProgress);
 
     const updateProgressSpine = () => {
       const next = Math.min(1, Math.max(0, sanctuaryStore.rawProgress));
@@ -52,11 +54,16 @@ export function SanctuaryFrame() {
         lastProgress = next;
         progressBarRef.current.style.transform = `scaleY(${next})`;
       }
-      const eased = sanctuaryStore.easedProgress;
-      const breachingNow = eased >= 0.44 && eased < 0.52;
+      const visual = sanctuaryStore.visualProgress;
+      const breachingNow = visual >= 0.44 && visual < 0.52;
       if (breachingNow !== lastBreaching) {
         lastBreaching = breachingNow;
         setIsBreaching(breachingNow);
+      }
+      const chamberNow = resolveChamberForProgress(visual);
+      if (chamberNow !== lastChamber) {
+        lastChamber = chamberNow;
+        setActiveChamberState(chamberNow);
       }
       rafId = window.requestAnimationFrame(updateProgressSpine);
     };
@@ -78,9 +85,9 @@ export function SanctuaryFrame() {
       : (CHAMBER_BANDS[activeChamber]?.label ?? CHAMBER_BANDS[0].label);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-30">
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[100svh]">
       {/* Top Architectural Header */}
-      <header className="mx-auto flex w-full max-w-[var(--rail-max-width)] items-start justify-between px-[var(--gutter)] pt-5 md:pt-7">
+      <header className="mx-auto flex w-full max-w-[var(--rail-max-width)] items-start justify-between px-[var(--gutter)] pt-[max(1.25rem,env(safe-area-inset-top))] md:pt-[max(1.75rem,env(safe-area-inset-top))]">
         {/* Top-left: Monogram + Discrete Chamber Coordinate */}
         <div className="pointer-events-auto flex flex-col gap-1.5">
           <button
@@ -117,7 +124,7 @@ export function SanctuaryFrame() {
           <button
             type="button"
             onClick={() => setIndexOpen(true)}
-            className="cursor-pointer border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)] sm:px-3.5 sm:py-2 sm:text-[11px]"
+            className="inline-flex min-h-[36px] cursor-pointer items-center border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)] sm:min-h-[38px] sm:px-3.5 sm:py-2 sm:text-[11px]"
           >
             INDEX
           </button>
@@ -126,7 +133,7 @@ export function SanctuaryFrame() {
             href={PROFILE.resumeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)] sm:px-3.5 sm:py-2 sm:text-[11px]"
+            className="inline-flex min-h-[36px] items-center gap-1.5 border border-[var(--hairline)] bg-[var(--bg-void)]/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)] sm:min-h-[38px] sm:px-3.5 sm:py-2 sm:text-[11px]"
           >
             <span>RÉSUMÉ</span>
             <span aria-hidden="true">↗</span>

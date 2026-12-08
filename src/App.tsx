@@ -21,7 +21,10 @@ export function App() {
   }, []);
 
   return (
-    <div className="relative min-h-screen w-full bg-[var(--bg-void)] text-[var(--ink-primary)]">
+    <div
+      className="relative min-h-screen w-full bg-[var(--bg-void)] text-[var(--ink-primary)]"
+      style={{ touchAction: 'pan-y', overscrollBehaviorY: 'none' }}
+    >
       <SanctuaryCanvas />
 
       <SanctuaryFrame />
@@ -38,6 +41,7 @@ export function App() {
         ref={spacerRef}
         aria-hidden="true"
         className="pointer-events-none relative z-0 h-[780vh] w-full select-none"
+        style={{ touchAction: 'pan-y' }}
       />
     </div>
   );

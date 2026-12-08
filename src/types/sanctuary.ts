@@ -22,6 +22,7 @@ export interface ChamberBand {
 export interface SanctuaryStoreState {
   rawProgress: number;
   easedProgress: number;
+  visualProgress: number;
   velocity: number;
   diveIntensity: number;
   breachIntensity: number;

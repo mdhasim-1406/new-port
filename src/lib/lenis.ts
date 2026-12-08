@@ -1,6 +1,7 @@
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { DEVICE_TIER, getDeviceTier } from './deviceTier';
 import { evaluateDwellCurve } from './dwellCurve';
 import {
   registerLenis,
@@ -10,6 +11,9 @@ import {
 } from './sanctuaryStore';
 
 gsap.registerPlugin(ScrollTrigger);
+
+let activeSpacerEl: HTMLElement | null = null;
+let activeDesktopLenis: Lenis | null = null;
 
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -37,26 +41,46 @@ function applyScrollProgress(raw: number, velocity: number): void {
   setActiveChamber(resolveChamberForProgress(clamped));
 }
 
-function resolveScrollTargetY(target: string | number): number {
-  if (typeof target === 'number') {
-    return Number.isFinite(target) ? target : 0;
+/**
+ * Smoothly scrolls to a normalized progress target (0..1) on both
+ * native-touch mobile (`window.scrollTo`) and desktop Lenis (`lenis.scrollTo`).
+ */
+export function scrollToProgress(targetProgress: number, duration = 1.15): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const clamped = clamp01(targetProgress);
+  const maxScroll = activeSpacerEl
+    ? Math.max(1, activeSpacerEl.offsetHeight - window.innerHeight)
+    : Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  const targetY = clamped * maxScroll;
+
+  if (activeDesktopLenis) {
+    activeDesktopLenis.start();
+    activeDesktopLenis.scrollTo(targetY, { duration });
+    return;
   }
-  if (typeof document === 'undefined') return 0;
-  const el = document.querySelector(target);
-  if (!el) return 0;
-  return el.getBoundingClientRect().top + window.scrollY;
+
+  const reduced =
+    DEVICE_TIER.reducedMotion ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({
+    top: targetY,
+    behavior: reduced ? 'auto' : 'smooth',
+  });
 }
 
 /**
- * Initializes sanctuary scroll tracking over the 780vh spacer element,
- * syncing Lenis smooth scrolling with GSAP ScrollTrigger and updating
- * sanctuaryStore progress, dwell-eased progress, velocity, and active chamber.
- * Respects `prefers-reduced-motion: reduce` with a native scroll fallback.
+ * Initializes sanctuary scroll tracking over the 780vh spacer element.
+ * - On touch / coarse-pointer devices (`DEVICE_TIER.isTouch`) or reduced motion:
+ *   uses zero-friction native browser scrolling via a single passive `scroll` listener.
+ * - On desktop fine-pointer devices: initializes Lenis smooth wheel momentum
+ *   synced with GSAP ScrollTrigger.
  */
 export function initSanctuaryScroll(spacerEl: HTMLElement | null): () => void {
   if (typeof window === 'undefined') {
     return () => {};
   }
+
+  activeSpacerEl = spacerEl;
 
   // Enforce deterministic Refresh-to-Threshold reset on every load/reload
   if ('scrollRestoration' in window.history) {
@@ -66,6 +90,7 @@ export function initSanctuaryScroll(spacerEl: HTMLElement | null): () => void {
 
   sanctuaryStore.rawProgress = 0;
   sanctuaryStore.easedProgress = 0;
+  sanctuaryStore.visualProgress = 0;
   sanctuaryStore.velocity = 0;
   sanctuaryStore.diveIntensity = 0;
   sanctuaryStore.breachIntensity = 0;
@@ -74,76 +99,74 @@ export function initSanctuaryScroll(spacerEl: HTMLElement | null): () => void {
   sanctuaryStore.quantumBeat = 'capabilities';
   sanctuaryStore.hoveredCapabilityIndex = null;
 
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let lenis: Lenis | null = null;
-  let onTick: ((time: number) => void) | null = null;
-  let trigger: ScrollTrigger | null = null;
+  const tier = getDeviceTier();
+  const prefersReducedMotion =
+    tier.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const triggerTarget = spacerEl ?? document.documentElement;
+  // Zero-friction native scroll path for touch / coarse-pointer devices & reduced motion
+  if (tier.isTouch || prefersReducedMotion) {
+    registerLenis(null);
 
-  if (!prefersReducedMotion) {
-    lenis = new Lenis({
-      lerp: 0.105,
-      wheelMultiplier: 1.08,
-      touchMultiplier: 1.35,
-      smoothWheel: true,
-    });
-    lenis.scrollTo(0, { immediate: true });
-
-    registerLenis({
-      stop: () => lenis?.stop(),
-      start: () => lenis?.start(),
-      scrollTo: (target, opts) => {
-        lenis?.scrollTo(target, opts);
-      },
-    });
-
-    lenis.on('scroll', ({ progress, velocity }: { progress: number; velocity: number }) => {
-      const nextProgress = spacerEl ? measureSpacerProgress(spacerEl) : progress;
-      applyScrollProgress(nextProgress, velocity);
-      ScrollTrigger.update();
-    });
-
-    onTick = (time: number) => {
-      lenis?.raf(time * 1000);
+    const onScroll = () => {
+      applyScrollProgress(measureSpacerProgress(spacerEl), 0);
     };
-    gsap.ticker.add(onTick);
-    gsap.ticker.lagSmoothing(0);
-  } else {
-    registerLenis({
-      stop: () => {},
-      start: () => {},
-      scrollTo: (target) => {
-        window.scrollTo({
-          top: resolveScrollTargetY(target),
-          behavior: 'auto',
-        });
-      },
-    });
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    applyScrollProgress(0, 0);
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      registerLenis(null);
+      if (activeSpacerEl === spacerEl) {
+        activeSpacerEl = null;
+      }
+    };
   }
 
-  trigger = ScrollTrigger.create({
+  // Desktop fine-pointer smooth wheel momentum via Lenis + GSAP ScrollTrigger
+  const lenis = new Lenis({
+    lerp: 0.105,
+    wheelMultiplier: 1.08,
+    smoothWheel: true,
+  });
+  activeDesktopLenis = lenis;
+  lenis.scrollTo(0, { immediate: true });
+
+  registerLenis({
+    stop: () => lenis.stop(),
+    start: () => lenis.start(),
+    scrollTo: (target, opts) => {
+      lenis.scrollTo(target, opts);
+    },
+  });
+
+  lenis.on('scroll', ({ progress, velocity }: { progress: number; velocity: number }) => {
+    const nextProgress = spacerEl ? measureSpacerProgress(spacerEl) : progress;
+    applyScrollProgress(nextProgress, velocity);
+    ScrollTrigger.update();
+  });
+
+  const onTick = (time: number) => {
+    lenis.raf(time * 1000);
+  };
+  gsap.ticker.add(onTick);
+  gsap.ticker.lagSmoothing(0);
+
+  const triggerTarget = spacerEl ?? document.documentElement;
+  const trigger = ScrollTrigger.create({
     trigger: triggerTarget,
     start: 'top top',
     end: 'bottom bottom',
     onUpdate: (self) => {
-      const velocity = lenis ? lenis.velocity : 0;
-      applyScrollProgress(self.progress, velocity);
+      applyScrollProgress(self.progress, lenis.velocity);
     },
   });
 
-  const onNativeScroll = () => {
-    if (lenis) return;
-    applyScrollProgress(measureSpacerProgress(spacerEl), 0);
-    ScrollTrigger.update();
-  };
-
   const onResize = () => {
     ScrollTrigger.refresh();
-    applyScrollProgress(measureSpacerProgress(spacerEl), lenis ? lenis.velocity : 0);
+    applyScrollProgress(measureSpacerProgress(spacerEl), lenis.velocity);
   };
 
-  window.addEventListener('scroll', onNativeScroll, { passive: true });
   window.addEventListener('resize', onResize, { passive: true });
 
   // Sync initial scroll position immediately at Threshold (0.00).
@@ -151,16 +174,16 @@ export function initSanctuaryScroll(spacerEl: HTMLElement | null): () => void {
   ScrollTrigger.refresh();
 
   return () => {
-    window.removeEventListener('scroll', onNativeScroll);
     window.removeEventListener('resize', onResize);
-    trigger?.kill();
-    trigger = null;
-    if (onTick) {
-      gsap.ticker.remove(onTick);
-      onTick = null;
-    }
+    trigger.kill();
+    gsap.ticker.remove(onTick);
     registerLenis(null);
-    lenis?.destroy();
-    lenis = null;
+    lenis.destroy();
+    if (activeDesktopLenis === lenis) {
+      activeDesktopLenis = null;
+    }
+    if (activeSpacerEl === spacerEl) {
+      activeSpacerEl = null;
+    }
   };
 }

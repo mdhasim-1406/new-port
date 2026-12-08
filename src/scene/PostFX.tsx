@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { DEVICE_TIER } from '../lib/deviceTier';
 import { sanctuaryStore } from '../lib/sanctuaryStore';
 
 interface PostFXProps {
@@ -20,9 +21,9 @@ declare global {
 /**
  * Zero-FBO Rolling FPS & Adaptive DPR Monitor:
  * R3F renders straight to the native hardware framebuffer in 1 single pass
- * (zero EffectComposer offscreen render targets). Checks rolling FPS every 1.2s
- * and steps DPR cleanly down to 1.0 under sustained load (<48fps), restoring up
- * to `maxDpr` once headroom stabilizes (>57fps for 2s).
+ * (zero EffectComposer offscreen render targets). Checks rolling FPS every 1.0s
+ * and steps DPR cleanly down to `DEVICE_TIER.minDpr` under sustained load (<45fps),
+ * restoring up to `DEVICE_TIER.maxDpr` once headroom stabilizes (>57fps for 2s).
  */
 export function PostFX({ maxDpr, onDprChange }: PostFXProps) {
   const framesRef = useRef(0);
@@ -39,10 +40,11 @@ export function PostFX({ maxDpr, onDprChange }: PostFXProps) {
       };
     }
 
+    const dt = Math.min(delta, 0.05);
     framesRef.current += 1;
-    windowElapsedRef.current += delta;
+    windowElapsedRef.current += dt;
 
-    if (windowElapsedRef.current < 1.2) return;
+    if (windowElapsedRef.current < 1.0) return;
 
     const avgFps = framesRef.current / windowElapsedRef.current;
     const clampedFps = Math.max(1, Math.round(avgFps));
@@ -52,20 +54,23 @@ export function PostFX({ maxDpr, onDprChange }: PostFXProps) {
     framesRef.current = 0;
     windowElapsedRef.current = 0;
 
-    if (avgFps < 48) {
+    const minDpr = DEVICE_TIER.minDpr;
+    const targetMaxDpr = Math.min(maxDpr, DEVICE_TIER.maxDpr);
+
+    if (avgFps < 45) {
       highStreakSecRef.current = 0;
-      if (currentDprRef.current > 1.01) {
-        currentDprRef.current = 1.0;
-        onDprChange(1.0);
+      if (currentDprRef.current > minDpr + 0.01) {
+        currentDprRef.current = minDpr;
+        onDprChange(minDpr);
       }
       return;
     }
 
     if (avgFps > 57) {
       highStreakSecRef.current += windowSec;
-      if (highStreakSecRef.current >= 2.0 && currentDprRef.current < maxDpr - 0.01) {
-        currentDprRef.current = maxDpr;
-        onDprChange(maxDpr);
+      if (highStreakSecRef.current >= 2.0 && currentDprRef.current < targetMaxDpr - 0.01) {
+        currentDprRef.current = targetMaxDpr;
+        onDprChange(targetMaxDpr);
       }
     } else {
       highStreakSecRef.current = 0;

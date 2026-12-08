@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
+import { DEVICE_TIER } from '../lib/deviceTier';
 import { sanctuaryStore } from '../lib/sanctuaryStore';
 import type { ProjectIndex } from '../types/sanctuary';
 import { useReducedMotionRef } from './shaders/motionPreference';
@@ -46,9 +47,10 @@ export function SanctuaryLights() {
   const floorPoolTarget = useMemo(() => new THREE.Object3D(), []);
 
   useFrame((_state, delta) => {
+    const visual = sanctuaryStore.visualProgress;
     const isQuantum =
       sanctuaryStore.inspectedProjectId === null &&
-      (sanctuaryStore.activeRealm === 'quantum' || sanctuaryStore.easedProgress >= 0.5);
+      (sanctuaryStore.activeRealm === 'quantum' || visual >= 0.5);
 
     if (realmALightsRef.current) {
       realmALightsRef.current.visible = !isQuantum;
@@ -97,7 +99,7 @@ export function SanctuaryLights() {
       <color ref={bgColorRef} attach="background" args={['#0C100F']} />
       <fogExp2 ref={fogRef} attach="fog" args={['#111815', FOG_DENSITY_SANCTUARY]} />
 
-      <Environment frames={1} resolution={256}>
+      <Environment frames={1} resolution={DEVICE_TIER.envResolution}>
         {/* Realm A architectural gallery ceiling & warm tungsten side softboxes */}
         <Lightformer
           form="rect"
