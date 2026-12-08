@@ -1,40 +1,48 @@
 /* ==========================================================================
-   TACTILE KINETIC STUDIO — HARD DESIGN CONSTITUTION (SINGLE SOURCE OF TRUTH)
-   Option A (Sunlit Travertine) is the default studio theme.
-   Option B (Smoked Basalt & Warm Brass) is switchable via ?debug=1 only.
+   THE BASALT ARCHIVE — OBSIDIAN & PINE CONSTITUTION (SINGLE SOURCE OF TRUTH)
+   Locked cinema-calibrated nocturnal sanctuary palette.
    ========================================================================== */
 
-:root {
-  /* Option A — Sunlit Travertine (Warm Architectural Daylight — Default) */
-  --bg-canvas: #ECE7DE;
-  --bg-elevated: #E3DDD1;
-  --ink-primary: #191715;
-  --ink-muted: #666057;
-  --hairline: rgba(25, 23, 21, 0.12);
-  --signal-accent: #B44B32;
-  --sculpture-base: #CFC6B8;
+:root,
+:root[data-theme='sanctuary'] {
+  /* Realm A Ground & Deep Mist (60%) */
+  --bg-void: #0C100F;
+  --bg-pine-mist: #111815;
+
+  /* 3D Sculpted Hardware Range (30%) */
+  --stone-shadow: #1E2623;
+  --stone-mid: #343E3A;
+
+  /* Typography & Hairlines */
+  --ink-primary: #EAE6DF;
+  --ink-muted: #919993;
+  --hairline: rgba(234, 230, 223, 0.14);
+
+  /* Focal Signal (3%) & Core Structural Metal (7%) */
+  --signal-ember: #C84B31;
+  --signal-brass: #C69B6D;
+
+  /* Realm B Quantum Dimension Tokens */
+  --quantum-void: #070B0E;
+  --quantum-fog: #0B1218;
+  --quantum-stone: #18232B;
+  --quantum-mid: #2B3B46;
+  --quantum-cyan: #38BDF8;
+
+  /* Aliases preserving ProjectDrawer & CopyEmailButton without rewrites */
+  --bg-canvas: var(--bg-void);
+  --bg-elevated: var(--bg-pine-mist);
+  --signal-accent: var(--signal-brass);
+  --sculpture-base: var(--stone-mid);
 
   /* Typography */
   --font-sans: 'Satoshi', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Layout & Motion Cadence */
-  --rail-max-width: 1360px;
-  --gutter: clamp(1.25rem, 3vw, 3.5rem);
+  --rail-max-width: 1440px;
+  --gutter: clamp(1.25rem, 3vw, 3.25rem);
   --ease-architectural: cubic-bezier(0.22, 1, 0.36, 1);
-
-  color-scheme: light;
-}
-
-:root[data-theme='basalt'] {
-  /* Option B — Smoked Basalt & Warm Brass (Sculptural Dark Studio) */
-  --bg-canvas: #141312;
-  --bg-elevated: #1D1B19;
-  --ink-primary: #EBE6DE;
-  --ink-muted: #968F85;
-  --hairline: rgba(235, 230, 222, 0.12);
-  --signal-accent: #C69B6D;
-  --sculpture-base: #3B3732;
 
   color-scheme: dark;
 }

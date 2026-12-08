@@ -2,20 +2,21 @@
 @import "./styles/tokens.css";
 
 @theme {
-  --color-canvas: var(--bg-canvas);
-  --color-elevated: var(--bg-elevated);
+  --color-canvas: var(--bg-void);
+  --color-elevated: var(--bg-pine-mist);
   --color-ink: var(--ink-primary);
   --color-muted: var(--ink-muted);
   --color-hairline: var(--hairline);
-  --color-accent: var(--signal-accent);
-  --color-sculpture: var(--sculpture-base);
+  --color-accent: var(--signal-brass);
+  --color-ember: var(--signal-ember);
+  --color-brass: var(--signal-brass);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 }
 
 @layer base {
   html {
-    background-color: var(--bg-canvas);
+    background-color: var(--bg-void);
     color: var(--ink-primary);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -26,35 +27,50 @@
 
   body {
     margin: 0;
-    background-color: var(--bg-canvas);
+    background-color: var(--bg-void);
     color: var(--ink-primary);
     overflow-x: hidden;
-    transition: background-color 280ms var(--ease-architectural), color 280ms var(--ease-architectural);
   }
 
   ::selection {
-    background-color: var(--signal-accent);
-    color: var(--bg-canvas);
+    background-color: var(--signal-brass);
+    color: var(--bg-void);
   }
 }
 
-/* Pointer-events pass-through so the right/upper 3D stage stays directly interactive */
-#main,
-#main > section {
-  pointer-events: none;
-}
-
-#main > section > div,
-#main > section > footer {
-  pointer-events: auto;
-}
-
-/* Whisper-thin 2% film grain overlay to eliminate 8-bit tonal banding */
+/* Whisper-thin 2% optical film grain overlay to prevent 8-bit fog banding */
 .studio-grain {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 35;
   pointer-events: none;
   opacity: 0.022;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes ai-cursor-blink {
+  0%, 48% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0.18;
+  }
+}
+
+.ai-token-active::after {
+  content: "▍";
+  display: inline-block;
+  margin-left: 0.25rem;
+  color: #38BDF8;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  line-height: 1;
+  animation: ai-cursor-blink 0.85s steps(1, end) infinite;
+}
+
+.ai-cursor-block {
+  display: inline-block;
+  margin-left: 0.35rem;
+  color: #38BDF8;
+  animation: ai-cursor-blink 0.9s steps(1, end) infinite;
 }
