@@ -927,3 +927,265 @@ def create_relic_ember_material(name: str = "RelicEmberMat") -> bpy.types.Materi
         bsdf.inputs["Emission Strength"].default_value = 0.55
     links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     return mat
+
+
+# ---------------------------------------------------------------------------
+# Stage 4 Anodized Titanium Hardware Materials + 512x512 Cycles Bakes
+# ---------------------------------------------------------------------------
+
+S4_TITANIUM_DARK_LINEAR = hex_to_linear_rgba("#1E2326")
+S4_TITANIUM_MID_LINEAR = hex_to_linear_rgba("#252B2F")
+S4_TITANIUM_LIGHT_LINEAR = hex_to_linear_rgba("#2D3439")
+
+
+def create_s4_titanium_procedural(name: str = "S4_Titanium_Proc") -> bpy.types.Material:
+    """
+    Faceted dark anodized titanium procedural shader (#1E2326-#2D3439, metallic 0.62,
+    roughness 0.34-0.46) with fine CNC bead-blasted & brushed micro-grain.
+    """
+    mat = bpy.data.materials.new(name=name)
+    nt = ensure_material_nodes(mat)
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Metallic"].default_value = 0.62
+
+    tex_coord = nodes.new("ShaderNodeTexCoord")
+
+    # Fine directional CNC brushed grain
+    map_brush = nodes.new("ShaderNodeMapping")
+    map_brush.inputs["Scale"].default_value = (6.0, 6.0, 72.0)
+    links.new(tex_coord.outputs["Object"], map_brush.inputs["Vector"])
+
+    noise_brush = nodes.new("ShaderNodeTexNoise")
+    noise_brush.inputs["Scale"].default_value = 8.0
+    noise_brush.inputs["Detail"].default_value = 6.0
+    noise_brush.inputs["Roughness"].default_value = 0.58
+    links.new(map_brush.outputs["Vector"], noise_brush.inputs["Vector"])
+
+    # Fine isotropic anodized micro-bead grain
+    noise_bead = nodes.new("ShaderNodeTexNoise")
+    noise_bead.inputs["Scale"].default_value = 72.0
+    noise_bead.inputs["Detail"].default_value = 6.0
+    noise_bead.inputs["Roughness"].default_value = 0.62
+    links.new(tex_coord.outputs["Object"], noise_bead.inputs["Vector"])
+
+    # Combine brush + bead for subtle tonal variation (#1E2326 .. #2D3439)
+    tone_mix = nodes.new("ShaderNodeMix")
+    tone_mix.data_type = "FLOAT"
+    tone_mix.inputs["Factor"].default_value = 0.45
+    links.new(noise_brush.outputs["Fac"], tone_mix.inputs["A"])
+    links.new(noise_bead.outputs["Fac"], tone_mix.inputs["B"])
+
+    color_ramp = nodes.new("ShaderNodeValToRGB")
+    color_ramp.color_ramp.elements[0].position = 0.25
+    color_ramp.color_ramp.elements[0].color = S4_TITANIUM_DARK_LINEAR
+    el_mid = color_ramp.color_ramp.elements.new(0.52)
+    el_mid.color = S4_TITANIUM_MID_LINEAR
+    color_ramp.color_ramp.elements[-1].position = 0.80
+    color_ramp.color_ramp.elements[-1].color = S4_TITANIUM_LIGHT_LINEAR
+    links.new(tone_mix.outputs["Result"], color_ramp.inputs["Fac"])
+    links.new(color_ramp.outputs["Color"], bsdf.inputs["Base Color"])
+
+    # Roughness strictly in [0.34, 0.46]
+    rough_map = nodes.new("ShaderNodeMapRange")
+    rough_map.clamp = True
+    rough_map.inputs["From Min"].default_value = 0.25
+    rough_map.inputs["From Max"].default_value = 0.78
+    rough_map.inputs["To Min"].default_value = 0.34
+    rough_map.inputs["To Max"].default_value = 0.46
+    links.new(tone_mix.outputs["Result"], rough_map.inputs["Value"])
+    links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
+
+    # Subtle micro-machined normal bump
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.14
+    bump.inputs["Distance"].default_value = 0.0008
+    links.new(tone_mix.outputs["Result"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def bake_s4_titanium_maps(
+    titanium_objects: list[bpy.types.Object],
+    bake_dir: str,
+    prefix: str,
+    size: int = 512,
+    samples: int = 48,
+) -> tuple[bpy.types.Image, bpy.types.Image, bpy.types.Image, bpy.types.Image]:
+    """Bake 512x512 Cycles BaseColor, AO, Roughness, and Normal maps for dark anodized titanium."""
+    os.makedirs(bake_dir, exist_ok=True)
+    scene = bpy.context.scene
+    configure_cycles_device(scene, samples=samples)
+
+    if not scene.world:
+        scene.world = bpy.data.worlds.new("S4BakeWorld")
+    if hasattr(scene.world, "light_settings"):
+        scene.world.light_settings.distance = 0.42
+
+    proc_mat = create_s4_titanium_procedural(f"{prefix}_S4TitaniumProc")
+    for obj in titanium_objects:
+        obj.data.materials.clear()
+        obj.data.materials.append(proc_mat)
+
+    smart_uv_unwrap_group(titanium_objects, island_margin=0.025)
+
+    nt = ensure_material_nodes(proc_mat)
+    nodes = nt.nodes
+    bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+
+    def new_bake_image(suffix: str, colorspace: str) -> bpy.types.Image:
+        img = bpy.data.images.new(f"{prefix}_s4_{suffix}", width=size, height=size, alpha=False)
+        img.colorspace_settings.name = colorspace
+        return img
+
+    base_img = new_bake_image("basecolor", "sRGB")
+    ao_img = new_bake_image("ao", "Non-Color")
+    rough_img = new_bake_image("roughness", "Non-Color")
+    normal_img = new_bake_image("normal", "Non-Color")
+
+    bake_tex_node = nodes.new("ShaderNodeTexImage")
+    bake_tex_node.location = (-500, -350)
+    nodes.active = bake_tex_node
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in titanium_objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = titanium_objects[0]
+
+    scene.render.bake.use_selected_to_active = False
+    scene.render.bake.margin = 4
+
+    passes = [
+        ("DIFFUSE", base_img, os.path.join(bake_dir, f"{prefix}_s4_basecolor.png")),
+        ("AO", ao_img, os.path.join(bake_dir, f"{prefix}_s4_ao.png")),
+        ("ROUGHNESS", rough_img, os.path.join(bake_dir, f"{prefix}_s4_roughness.png")),
+        ("NORMAL", normal_img, os.path.join(bake_dir, f"{prefix}_s4_normal.png")),
+    ]
+
+    for bake_type, img, out_path in passes:
+        bake_tex_node.image = img
+        if bake_type == "DIFFUSE":
+            # Temporarily zero Metallic so Cycles bakes the anodized titanium albedo color cleanly
+            bsdf.inputs["Metallic"].default_value = 0.0
+            scene.render.bake.use_pass_direct = False
+            scene.render.bake.use_pass_indirect = False
+            scene.render.bake.use_pass_color = True
+        else:
+            bsdf.inputs["Metallic"].default_value = 0.62
+            if bake_type == "NORMAL":
+                scene.render.bake.normal_space = "TANGENT"
+        bpy.ops.object.bake(type=bake_type, use_clear=True, margin=4)
+        img.filepath_raw = out_path
+        img.file_format = "PNG"
+        img.save()
+        print(f"[bake] Saved {size}x{size} {bake_type} map -> {out_path}")
+
+    bsdf.inputs["Metallic"].default_value = 0.62
+    bpy.ops.object.select_all(action="DESELECT")
+    return base_img, ao_img, rough_img, normal_img
+
+
+def create_s4_titanium_material(
+    base_img: bpy.types.Image,
+    ao_img: bpy.types.Image,
+    rough_img: bpy.types.Image,
+    normal_img: bpy.types.Image,
+    name: str = "S4_TitaniumMat",
+) -> bpy.types.Material:
+    """glTF PBR dark anodized titanium (#1E2326-#2D3439, metallic 0.62, roughness 0.34-0.46)."""
+    mat = bpy.data.materials.new(name=name)
+    nt = ensure_material_nodes(mat)
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Metallic"].default_value = 0.62
+
+    tex_base = nodes.new("ShaderNodeTexImage")
+    tex_base.image = base_img
+    tex_base.location = (-450, 420)
+
+    tex_ao = nodes.new("ShaderNodeTexImage")
+    tex_ao.image = ao_img
+    tex_ao.location = (-450, 180)
+
+    tex_rough = nodes.new("ShaderNodeTexImage")
+    tex_rough.image = rough_img
+    tex_rough.location = (-450, -60)
+
+    tex_norm = nodes.new("ShaderNodeTexImage")
+    tex_norm.image = normal_img
+    tex_norm.location = (-650, -300)
+
+    norm_map = nodes.new("ShaderNodeNormalMap")
+    norm_map.space = "TANGENT"
+    norm_map.inputs["Strength"].default_value = 0.85
+    norm_map.location = (-320, -300)
+
+    gltf_out = nodes.new("ShaderNodeGroup")
+    gltf_out.node_tree = _get_or_create_gltf_output_group()
+    gltf_out.location = (220, 220)
+
+    links.new(tex_base.outputs["Color"], bsdf.inputs["Base Color"])
+    links.new(tex_ao.outputs["Color"], gltf_out.inputs["Occlusion"])
+    links.new(tex_rough.outputs["Color"], bsdf.inputs["Roughness"])
+    links.new(tex_norm.outputs["Color"], norm_map.inputs["Color"])
+    links.new(norm_map.outputs["Normal"], bsdf.inputs["Normal"])
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_s4_metal_material(
+    name: str,
+    hex_color: str,
+    metallic: float = 0.84,
+    roughness: float = 0.30,
+) -> bpy.types.Material:
+    """Crisp brushed metallic or matte ceramic material for Stage 4 hardware trims."""
+    mat = bpy.data.materials.new(name=name)
+    nt = ensure_material_nodes(mat)
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = hex_to_linear_rgba(hex_color)
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def create_s4_emissive_trim_material(
+    name: str,
+    hex_color: str,
+    strength: float = 2.2,
+    base_hex: str | None = None,
+) -> bpy.types.Material:
+    """Subtle emissive inner trim strip material for Stage 4 hardware accents."""
+    mat = bpy.data.materials.new(name=name)
+    nt = ensure_material_nodes(mat)
+    nodes = nt.nodes
+    links = nt.links
+    nodes.clear()
+
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = hex_to_linear_rgba(base_hex or hex_color)
+    bsdf.inputs["Metallic"].default_value = 0.45
+    bsdf.inputs["Roughness"].default_value = 0.28
+    if "Emission Color" in bsdf.inputs:
+        bsdf.inputs["Emission Color"].default_value = hex_to_linear_rgba(hex_color)
+    if "Emission Strength" in bsdf.inputs:
+        bsdf.inputs["Emission Strength"].default_value = strength
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat

@@ -128,6 +128,25 @@ function RotundaPlaqueChamber({
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
       className="pointer-events-none relative h-full w-full"
     >
+      {/* Prominent Flanking Desktop Rotunda Arrows (44x44px architectural triggers) */}
+      <button
+        type="button"
+        onClick={() => stepRotunda(-1)}
+        aria-label="Previous relic"
+        className="pointer-events-auto fixed top-1/2 left-[var(--gutter)] hidden h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center border border-[var(--hairline)] bg-[var(--bg-void)]/85 font-mono text-[18px] leading-none text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)] lg:flex"
+      >
+        <span aria-hidden="true">‹</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => stepRotunda(1)}
+        aria-label="Next relic"
+        className="pointer-events-auto fixed top-1/2 right-[calc(var(--gutter)+4.5rem)] hidden h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center border border-[var(--hairline)] bg-[var(--bg-void)]/85 font-mono text-[18px] leading-none text-[var(--ink-primary)] transition-colors duration-200 hover:border-[var(--signal-brass)] hover:text-[var(--signal-brass)] focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[var(--signal-brass)] lg:flex"
+      >
+        <span aria-hidden="true">›</span>
+      </button>
+
       {/* Museum Plaque: bare typography over dark mist, lower-left on md+, lower 45% on mobile */}
       <div className="pointer-events-auto fixed inset-x-5 bottom-5 max-h-[45svh] border-t border-[var(--hairline)] pt-3.5 [text-shadow:0_2px_18px_rgba(16,19,18,0.92)] md:inset-x-auto md:bottom-8 md:left-[var(--gutter)] md:max-h-none md:w-full md:max-w-[400px] md:pt-4">
         <AnimatePresence mode="wait">
@@ -401,6 +420,9 @@ export function ChamberOverlays() {
   const [isIndexOpen, setIsIndexOpenState] = useState<boolean>(
     () => sanctuaryStore.isIndexOpen,
   );
+  const [innerSanctumReady, setInnerSanctumReady] = useState<boolean>(
+    () => sanctuaryStore.easedProgress >= 0.63,
+  );
 
   useEffect(() => {
     const unsubs = [
@@ -418,6 +440,29 @@ export function ChamberOverlays() {
     };
   }, []);
 
+  // Strict transition silence: keep Act 02 overlay hidden during the 0.52..0.62 vortex arc
+  useEffect(() => {
+    let rafId = 0;
+    let lastReady = sanctuaryStore.easedProgress >= 0.63;
+
+    const watchThreshold = () => {
+      const nextReady = sanctuaryStore.easedProgress >= 0.63;
+      if (nextReady !== lastReady) {
+        lastReady = nextReady;
+        setInnerSanctumReady(nextReady);
+      }
+      rafId = window.requestAnimationFrame(watchThreshold);
+    };
+
+    if (activeChamber === 2) {
+      rafId = window.requestAnimationFrame(watchThreshold);
+    } else if (lastReady) {
+      rafId = window.requestAnimationFrame(() => setInnerSanctumReady(false));
+    }
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeChamber]);
+
   const isOverlayHidden = inspectedProjectId !== null || isIndexOpen;
 
   return (
@@ -434,7 +479,7 @@ export function ChamberOverlays() {
             prefersReducedMotion={prefersReducedMotion}
           />
         )}
-        {!isOverlayHidden && activeChamber === 2 && (
+        {!isOverlayHidden && activeChamber === 2 && innerSanctumReady && (
           <InnerSanctumChamber prefersReducedMotion={prefersReducedMotion} />
         )}
         {!isOverlayHidden && activeChamber === 3 && (

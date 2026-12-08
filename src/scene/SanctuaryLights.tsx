@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
 import { sanctuaryStore } from '../lib/sanctuaryStore';
+import type { ProjectIndex } from '../types/sanctuary';
 import { useReducedMotionRef } from './shaders/motionPreference';
 
 const BG_ROTUNDA = new THREE.Color('#101312');
@@ -17,6 +18,13 @@ const FOG_DENSITY_ROTUNDA = 0.04;
 const FOG_DENSITY_SANCTUM = 0.032;
 const FOG_DENSITY_EYE = 0.03;
 
+const RELIC_ACCENT_COLORS: Record<ProjectIndex, THREE.Color> = {
+  0: new THREE.Color('#38BDF8'), // AirCast: Atmospheric Cyan
+  1: new THREE.Color('#E11D48'), // FraudShield AI: Crimson Ember
+  2: new THREE.Color('#F59E0B'), // HelpDesk Pro: Warm Amber
+  3: new THREE.Color('#F59E0B'), // AEGIS: Warm Gold Amber
+};
+
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
@@ -24,13 +32,15 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 
 /**
  * Global Obsidian & Pine -> Warm Kiln-Amber Inner Sanctum -> Deep Warm Obsidian Eye
- * atmosphere, static studio IBL, and targeted architectural lighting with crisp
- * warm-tungsten Key (#F2D5B0) + cool-slate grazing Rim at (0, 1.4, -11.9).
+ * atmosphere, static studio IBL, neutral-warm white primary overhead Key (#F0E4D4),
+ * and dynamic per-relic Color.lerp front rim & downward floor accent tinting around (0, 1.35, -11.9).
  */
 export function SanctuaryLights() {
   const reducedMotionRef = useReducedMotionRef();
   const bgColorRef = useRef<THREE.Color | null>(null);
   const fogRef = useRef<THREE.FogExp2 | null>(null);
+  const rimLightRef = useRef<THREE.SpotLight | null>(null);
+  const floorPoolLightRef = useRef<THREE.SpotLight | null>(null);
   const scratchRef = useRef({
     targetBg: new THREE.Color('#101312'),
     targetFog: new THREE.Color('#111714'),
@@ -38,6 +48,7 @@ export function SanctuaryLights() {
 
   const thresholdTarget = useMemo(() => new THREE.Object3D(), []);
   const frontRelicTarget = useMemo(() => new THREE.Object3D(), []);
+  const floorPoolTarget = useMemo(() => new THREE.Object3D(), []);
   const clearingTarget = useMemo(() => new THREE.Object3D(), []);
 
   useFrame((_state, delta) => {
@@ -65,6 +76,18 @@ export function SanctuaryLights() {
       fogRef.current.color.lerp(targetFog, alpha);
       fogRef.current.density = THREE.MathUtils.lerp(fogRef.current.density, targetDensity, alpha);
     }
+
+    // Dynamic per-relic rim & floor spotlight accent tinting
+    const accentTarget =
+      RELIC_ACCENT_COLORS[sanctuaryStore.activeProjectIndex] ?? RELIC_ACCENT_COLORS[0];
+    const accentAlpha = reducedMotionRef.current ? 1 : 1 - Math.exp(-5.5 * dt);
+
+    if (rimLightRef.current) {
+      rimLightRef.current.color.lerp(accentTarget, accentAlpha);
+    }
+    if (floorPoolLightRef.current) {
+      floorPoolLightRef.current.color.lerp(accentTarget, accentAlpha);
+    }
   });
 
   return (
@@ -82,11 +105,11 @@ export function SanctuaryLights() {
           rotation={[Math.PI / 2, 0, 0]}
           scale={[30, 44, 1]}
         />
-        {/* Warm tungsten key strip */}
+        {/* Neutral-warm tungsten key strip */}
         <Lightformer
           form="rect"
           intensity={2.6}
-          color="#F2D5B0"
+          color="#F0E4D4"
           position={[8, 6.5, -10]}
           rotation={[0.35, -Math.PI / 2.6, 0]}
           scale={[16, 2.8, 1]}
@@ -117,7 +140,8 @@ export function SanctuaryLights() {
 
       {/* Managed spotlight targets */}
       <primitive object={thresholdTarget} position={[0, 0.35, 5.8]} />
-      <primitive object={frontRelicTarget} position={[0, 1.4, -11.9]} />
+      <primitive object={frontRelicTarget} position={[0, 1.35, -11.9]} />
+      <primitive object={floorPoolTarget} position={[0, 0.25, -11.9]} />
       <primitive object={clearingTarget} position={[0, 1.3, -53.5]} />
 
       {/* Threshold Archway warm tungsten key (z = +6) */}
@@ -132,11 +156,11 @@ export function SanctuaryLights() {
         decay={2}
       />
 
-      {/* Rotunda front relic Key Light: crisp warm tungsten (#F2D5B0) targeting (0, 1.4, -11.9) */}
+      {/* Rotunda front relic Key Light: clean neutral-warm white (#F0E4D4) */}
       <spotLight
         position={[2.1, 6.4, -9.1]}
         target={frontRelicTarget}
-        color="#F2D5B0"
+        color="#F0E4D4"
         intensity={46}
         distance={22}
         angle={0.39}
@@ -144,15 +168,29 @@ export function SanctuaryLights() {
         decay={2}
       />
 
-      {/* Cool-slate grazing Rim Light targeting (0, 1.4, -11.9) to sculpt bevels against mist */}
+      {/* Dynamic per-relic grazing Rim Light targeting (0, 1.35, -11.9) */}
       <spotLight
+        ref={rimLightRef}
         position={[-2.7, 3.7, -14.7]}
         target={frontRelicTarget}
-        color="#7C918A"
+        color="#38BDF8"
         intensity={24}
         distance={16}
         angle={0.44}
         penumbra={0.68}
+        decay={2}
+      />
+
+      {/* Subtle downward floor accent pool around (0, 0.25, -11.9) */}
+      <spotLight
+        ref={floorPoolLightRef}
+        position={[0, 2.25, -11.9]}
+        target={floorPoolTarget}
+        color="#38BDF8"
+        intensity={4.5}
+        distance={5.2}
+        angle={0.56}
+        penumbra={0.92}
         decay={2}
       />
 

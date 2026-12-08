@@ -8,12 +8,12 @@ interface DwellKnot {
  * C1 piecewise cubic Hermite knots mapping raw scroll progress (0..1)
  * to eased camera rail progress (0..1).
  *
- * Stage 3 Chamber dwell centers:
- * - 00 Threshold:        0.00 -> 0.00 (0.00-0.18)
- * - 01 Rotunda:          0.36 -> 0.36 (0.18-0.54, slow plateau across 0.22-0.50 -> 0.325-0.395)
- * -    Singularity Dive: 0.59 -> 0.59 (central plunge through core)
- * - 02 Inner Sanctum:    0.68 -> 0.68 (0.54-0.78, dwell across 0.65-0.72)
- * - 03 Singularity Core: 1.00 -> 1.00 (0.78-1.00)
+ * Stage 4 Chamber dwell centers:
+ * - 00 Threshold:          0.00 -> 0.00 (0.00-0.18)
+ * - 01 Rotunda:            0.36 -> 0.36 (0.18-0.54, slow plateau across 0.22-0.50 -> 0.325-0.395)
+ * -    Vertical Vortex Arc: 0.52 -> 0.65 (elevating over Rotunda pedestals, peak at 0.59 -> 0.59)
+ * - 02 Inner Sanctum:      0.68 -> 0.68 (0.54-0.78, UI reveal >= 0.63, dwell across 0.65-0.72)
+ * - 03 Singularity Core:   1.00 -> 1.00 (0.78-1.00)
  *
  * Every segment satisfies alpha^2 + beta^2 <= 9 (Fritsch-Carlson condition)
  * with strictly positive slopes, guaranteeing C1 continuity and strict monotonicity.

@@ -33,13 +33,14 @@ if (target === 'totem' || target === 'monolith' || target === 'all') {
   scriptArgs = ['--specimen', target, '--mode', mode];
 } else if (
   target === 'relics' ||
+  target === 'relics-s4' ||
   target === 'aircast' ||
   target === 'fraudshield' ||
   target === 'helpdesk' ||
   target === 'aegis'
 ) {
-  scriptPath = resolve('scripts/blender/generate_relics.py');
-  scriptArgs = ['--relic', target === 'relics' ? 'all' : target, '--mode', mode];
+  scriptPath = resolve('scripts/blender/generate_relics_s4.py');
+  scriptArgs = ['--relic', target === 'relics' || target === 'relics-s4' ? 'all' : target, '--mode', mode];
 } else {
   // Milestone 2 default: precision kinetic architectural instrument (hero-apparatus.glb)
   scriptPath = resolve('scripts/blender/generate_apparatus.py');

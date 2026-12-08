@@ -3,16 +3,16 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { sanctuaryStore } from '../lib/sanctuaryStore';
 
-const RAIL_T_KNOTS = [0.0, 0.14, 0.36, 0.59, 0.68, 0.84, 1.0] as const;
+const RAIL_T_KNOTS = [0.0, 0.14, 0.36, 0.44, 0.54, 0.59, 0.65, 0.7, 0.84, 1.0] as const;
 const MAX_BANK_RAD = THREE.MathUtils.degToRad(2.0);
 const BREACH_START = 0.5;
 const BREACH_END = 0.68;
 
 // Spatial Macro Inspection Camera Dive targets around front relic anchor (0, 1.45, -11.9)
-const DESKTOP_INSPECT_POS = new THREE.Vector3(0.0, 1.55, -8.4);
-const DESKTOP_INSPECT_LOOK = new THREE.Vector3(0.92, 1.38, -11.9);
-const MOBILE_INSPECT_POS = new THREE.Vector3(0.0, 1.0, -8.35);
-const MOBILE_INSPECT_LOOK = new THREE.Vector3(0.0, 0.52, -11.9);
+const DESKTOP_INSPECT_POS = new THREE.Vector3(0.0, 1.48, -8.25);
+const DESKTOP_INSPECT_LOOK = new THREE.Vector3(0.92, 1.14, -11.9);
+const MOBILE_INSPECT_POS = new THREE.Vector3(0.0, 1.05, -8.25);
+const MOBILE_INSPECT_LOOK = new THREE.Vector3(0.0, 0.5, -11.9);
 
 interface CurveKnotRemapper {
   uKnots: number[];
@@ -111,9 +111,10 @@ function computeBreachBell(easedProgress: number): number {
 }
 
 /**
- * Scroll-driven CatmullRom camera rail for the Singularity Dive straight through
- * the Rotunda core (0, 1.35, -15.5) into the Inner Sanctum and Eye, with paired
- * lookAt spline, FOV swell, Spatial Macro Inspection Camera Dive, and FPS sampling.
+ * Scroll-driven CatmullRom camera rail with a zero-collision Vertical Vortex Arc
+ * elevating up and over all Rotunda pedestals (y: 1.45 -> 3.45 -> 2.05 across
+ * z: -6.8 -> -15.5 -> -26.5) while angling lookAt downward toward (0, 1.35, -15.5)
+ * before lifting smoothly forward toward (0, 1.5, -42.0) in Chamber 02.
  */
 export function CameraRail() {
   const prefersReducedMotionRef = useRef(false);
@@ -135,8 +136,11 @@ export function CameraRail() {
         new THREE.Vector3(0, 1.35, 14.5), // 0.00 Threshold
         new THREE.Vector3(0, 1.35, 2.0), // 0.14 Archway glide
         new THREE.Vector3(-1.2, 1.45, -6.8), // 0.36 Rotunda (desktop right-of-centre framing)
-        new THREE.Vector3(0, 1.42, -16.8), // 0.59 Singularity Breach through (0, 1.35, -15.5)
-        new THREE.Vector3(0, 1.65, -28.0), // 0.68 Inner Sanctum Dwell
+        new THREE.Vector3(-0.92, 1.62, -7.8), // 0.44 Departure ascent initiation
+        new THREE.Vector3(-0.24, 2.88, -11.4), // 0.54 Clear front relic (z = -11.9, max y ~ 2.2)
+        new THREE.Vector3(0, 3.45, -15.5), // 0.59 Overhead vortex arc above core (0, 1.35, -15.5)
+        new THREE.Vector3(0, 2.05, -26.5), // 0.65 Clear rear pedestal, descend into Chamber 02
+        new THREE.Vector3(0, 1.65, -28.8), // 0.70 Inner Sanctum Dwell
         new THREE.Vector3(0, 1.56, -37.5), // 0.84 Transition into Eye
         new THREE.Vector3(0, 1.5, -45.5), // 1.00 Eye of the Singularity
       ],
@@ -149,8 +153,11 @@ export function CameraRail() {
         new THREE.Vector3(0, 1.45, 4.0),
         new THREE.Vector3(0, 1.35, -9.0),
         new THREE.Vector3(-0.05, 1.15, -14.8),
-        new THREE.Vector3(0, 1.48, -32.0),
-        new THREE.Vector3(0, 1.35, -42.0),
+        new THREE.Vector3(-0.02, 1.24, -15.2),
+        new THREE.Vector3(0, 1.35, -15.8), // 0.54 Angle down into central vortex (0, 1.35, -15.5)
+        new THREE.Vector3(0, 1.25, -20.5), // 0.59 Overhead pitch down (avoids gimbal singularity)
+        new THREE.Vector3(0, 1.45, -40.0), // 0.65 Lift forward toward Chamber 02 horizon
+        new THREE.Vector3(0, 1.5, -42.0), // 0.70 Inner Sanctum lookAt target
         new THREE.Vector3(0, 1.48, -51.0),
         new THREE.Vector3(0, 1.5, -53.5),
       ],
@@ -163,8 +170,11 @@ export function CameraRail() {
         new THREE.Vector3(0, 1.35, 14.5),
         new THREE.Vector3(0, 1.35, 2.0),
         new THREE.Vector3(0, 0.92, -5.8), // 0.36 Rotunda (mobile upper-45% relic framing)
-        new THREE.Vector3(0, 1.42, -16.8),
-        new THREE.Vector3(0, 1.65, -28.0),
+        new THREE.Vector3(0, 1.22, -7.2), // 0.44 Departure ascent initiation
+        new THREE.Vector3(0, 2.82, -11.4), // 0.54 Clear front relic
+        new THREE.Vector3(0, 3.45, -15.5), // 0.59 Overhead vortex peak
+        new THREE.Vector3(0, 2.05, -26.5), // 0.65 Clear rear pedestal
+        new THREE.Vector3(0, 1.65, -28.8), // 0.70 Inner Sanctum Dwell
         new THREE.Vector3(0, 1.56, -37.5),
         new THREE.Vector3(0, 1.5, -45.5),
       ],
@@ -177,8 +187,11 @@ export function CameraRail() {
         new THREE.Vector3(0, 1.45, 4.0),
         new THREE.Vector3(0, 1.35, -9.0),
         new THREE.Vector3(0, 0.32, -14.8),
-        new THREE.Vector3(0, 1.48, -32.0),
-        new THREE.Vector3(0, 1.35, -42.0),
+        new THREE.Vector3(0, 0.72, -15.2),
+        new THREE.Vector3(0, 1.35, -15.8),
+        new THREE.Vector3(0, 1.25, -20.5),
+        new THREE.Vector3(0, 1.45, -40.0),
+        new THREE.Vector3(0, 1.5, -42.0),
         new THREE.Vector3(0, 1.48, -51.0),
         new THREE.Vector3(0, 1.5, -53.5),
       ],
@@ -372,11 +385,11 @@ export function CameraRail() {
     if (camera instanceof THREE.PerspectiveCamera) {
       const postBreachWeight = smoothstep(BREACH_START, BREACH_END, eased);
       const desktopRestFov = THREE.MathUtils.lerp(42, 44, postBreachWeight);
-      const desktopRailFov = THREE.MathUtils.lerp(desktopRestFov, 56, diveIntensity);
-      const mobileRailFov = THREE.MathUtils.lerp(52, 62, diveIntensity);
+      const desktopRailFov = THREE.MathUtils.lerp(desktopRestFov, 54, diveIntensity);
+      const mobileRailFov = THREE.MathUtils.lerp(52, 60, diveIntensity);
       const railFov = THREE.MathUtils.lerp(mobileRailFov, desktopRailFov, desktopWeight);
 
-      const inspectFov = THREE.MathUtils.lerp(56, 40, desktopWeight);
+      const inspectFov = THREE.MathUtils.lerp(58, 40, desktopWeight);
       const targetFov = THREE.MathUtils.lerp(railFov, inspectFov, inspectDiveRef.current);
       const nextFov = THREE.MathUtils.damp(camera.fov, targetFov, reduced ? 24 : 9.5, dt);
       if (Math.abs(camera.fov - nextFov) > 0.02) {

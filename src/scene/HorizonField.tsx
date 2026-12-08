@@ -8,49 +8,49 @@ import { useReducedMotionRef } from './shaders/motionPreference';
 
 const RIDGE_MIST_COUNT = 260;
 
-interface RingSpec {
-  id: string;
-  position: [number, number, number];
-  radius: number;
-  stoneTube: number;
-  brassRadius: number;
-  brassTube: number;
-  initialTilt: [number, number, number];
-  speed: [number, number, number];
-}
+const horizonGlowVertexShader = /* glsl */ `
+varying vec2 vUv;
 
-const ARCH_RINGS: readonly RingSpec[] = [
-  {
-    id: 'horizon-ring-outer',
-    position: [0, 1.65, -31],
-    radius: 5.6,
-    stoneTube: 0.13,
-    brassRadius: 5.74,
-    brassTube: 0.022,
-    initialTilt: [0.24, 0.18, 0.1],
-    speed: [0.022, -0.032, 0.014],
-  },
-  {
-    id: 'horizon-ring-mid',
-    position: [0, 1.65, -35],
-    radius: 4.4,
-    stoneTube: 0.11,
-    brassRadius: 4.52,
-    brassTube: 0.02,
-    initialTilt: [-0.28, -0.16, 0.22],
-    speed: [-0.028, 0.038, -0.018],
-  },
-  {
-    id: 'horizon-ring-inner',
-    position: [0, 1.65, -39],
-    radius: 3.3,
-    stoneTube: 0.09,
-    brassRadius: 3.4,
-    brassTube: 0.018,
-    initialTilt: [0.18, 0.34, -0.16],
-    speed: [0.035, 0.024, 0.031],
-  },
-];
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const horizonGlowFragmentShader = /* glsl */ `
+uniform float uTime;
+uniform float uFade;
+uniform vec3 uAmber;
+uniform vec3 uKiln;
+uniform vec3 uPineMist;
+
+varying vec2 vUv;
+
+void main() {
+  // Centered horizon coordinate: x in [-1, 1], y in [-1, 1]
+  vec2 p = vUv * 2.0 - 1.0;
+
+  // Soft elliptical radial horizon arc rising gently behind the wave ridge
+  vec2 arcCoord = vec2(p.x * 1.05, (p.y + 0.16) * 1.48);
+  float r = length(arcCoord);
+  float coreGlow = exp(-r * r * 2.45);
+
+  // Subtle kiln-amber atmospheric horizon band
+  float horizonBand = exp(-pow((p.y + 0.22) * 3.1, 2.0)) * (1.0 - smoothstep(0.15, 0.96, abs(p.x)));
+  float breath = 0.92 + 0.08 * sin(uTime * 0.42);
+
+  // Smooth fade to zero at all quad boundaries to prevent any visible rectangle edge
+  float edgeMask =
+    (1.0 - smoothstep(0.58, 0.98, abs(p.x))) *
+    (1.0 - smoothstep(0.54, 0.98, abs(p.y)));
+
+  vec3 glowColor = mix(uPineMist, uKiln, smoothstep(0.08, 0.72, coreGlow + horizonBand * 0.45));
+  glowColor = mix(glowColor, uAmber, smoothstep(0.28, 0.95, coreGlow * 0.85 + horizonBand * 0.55));
+
+  float alpha = (coreGlow * 0.22 + horizonBand * 0.14) * breath * edgeMask * uFade;
+  gl_FragColor = vec4(glowColor, alpha);
+}
+`;
 
 function hashUnit(index: number, salt: number): number {
   const x = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453;
@@ -142,8 +142,8 @@ function buildRidgeMistGeometry(): THREE.BufferGeometry {
 /**
  * Chamber 02 Inner Sanctum Architectural Chamber (`0.52 <= easedProgress <= 0.92`):
  * - Lightweight 64x64 GLSL basalt wave canyon with brass-rimmed crests
- * - Ultra-subtle crest-hugging mist along the low terrain surface
- * - 3 monumental slow-turning concentric basalt-and-brass rings framed at z = -31, -35, -39
+ * - Subtle crest-hugging mist along the low terrain surface
+ * - Warm kiln-amber atmospheric horizon glow behind the ridge at z = -46
  */
 export function HorizonField() {
   const { viewport } = useThree();
@@ -152,7 +152,7 @@ export function HorizonField() {
   const groupRef = useRef<THREE.Group>(null);
   const fieldMeshRef = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>(null);
   const mistPointsRef = useRef<THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>>(null);
-  const ringRefs = useRef<(THREE.Group | null)[]>([]);
+  const glowMeshRef = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>>(null);
 
   const fieldGeometry = useMemo(() => new THREE.PlaneGeometry(68, 46, 64, 64), []);
   const fieldMaterial = useMemo(() => createHorizonFieldMaterial(), []);
@@ -176,33 +176,23 @@ export function HorizonField() {
     [],
   );
 
-  const stoneRingMaterial = useMemo(
+  const glowGeometry = useMemo(() => new THREE.PlaneGeometry(36, 15, 1, 1), []);
+  const glowMaterial = useMemo(
     () =>
-      new THREE.MeshStandardMaterial({
-        color: '#232926',
-        roughness: 0.85,
-        metalness: 0.14,
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uFade: { value: 1 },
+          uAmber: { value: new THREE.Color('#C69B6D') },
+          uKiln: { value: new THREE.Color('#B54636') },
+          uPineMist: { value: new THREE.Color('#16201B') },
+        },
+        vertexShader: horizonGlowVertexShader,
+        fragmentShader: horizonGlowFragmentShader,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
       }),
-    [],
-  );
-
-  const brassRingMaterial = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#C69B6D',
-        roughness: 0.36,
-        metalness: 0.86,
-      }),
-    [],
-  );
-
-  const ringGeometries = useMemo(
-    () =>
-      ARCH_RINGS.map((spec) => ({
-        spec,
-        stoneGeo: new THREE.TorusGeometry(spec.radius, spec.stoneTube, 16, 96),
-        brassGeo: new THREE.TorusGeometry(spec.brassRadius, spec.brassTube, 10, 96),
-      })),
     [],
   );
 
@@ -212,22 +202,10 @@ export function HorizonField() {
       fieldMaterial.dispose();
       mistGeometry.dispose();
       mistMaterial.dispose();
-      stoneRingMaterial.dispose();
-      brassRingMaterial.dispose();
-      for (const item of ringGeometries) {
-        item.stoneGeo.dispose();
-        item.brassGeo.dispose();
-      }
+      glowGeometry.dispose();
+      glowMaterial.dispose();
     };
-  }, [
-    fieldGeometry,
-    fieldMaterial,
-    mistGeometry,
-    mistMaterial,
-    stoneRingMaterial,
-    brassRingMaterial,
-    ringGeometries,
-  ]);
+  }, [fieldGeometry, fieldMaterial, mistGeometry, mistMaterial, glowGeometry, glowMaterial]);
 
   useFrame((_state, delta) => {
     const group = groupRef.current;
@@ -240,9 +218,18 @@ export function HorizonField() {
 
     const mistMat = mistPointsRef.current?.material;
     const fieldMat = fieldMeshRef.current?.material;
+    const glowMat = glowMeshRef.current?.material;
+
     if (mistMat) {
       mistMat.uniforms.uPixelRatio.value = Math.min(viewport.dpr || 1, 1.75);
     }
+
+    if (glowMat) {
+      const enterFade = THREE.MathUtils.smoothstep(p, 0.52, 0.61);
+      const exitFade = 1 - THREE.MathUtils.smoothstep(p, 0.78, 0.92);
+      glowMat.uniforms.uFade.value = enterFade * exitFade;
+    }
+
     if (reducedMotionRef.current) return;
 
     const dt = Math.min(delta, 0.05);
@@ -251,15 +238,7 @@ export function HorizonField() {
 
     if (fieldMat) fieldMat.uniforms.uTime.value = t;
     if (mistMat) mistMat.uniforms.uTime.value = t;
-
-    for (let i = 0; i < ARCH_RINGS.length; i++) {
-      const ringGroup = ringRefs.current[i];
-      const spec = ARCH_RINGS[i];
-      if (!ringGroup) continue;
-      ringGroup.rotation.x = spec.initialTilt[0] + t * spec.speed[0];
-      ringGroup.rotation.y = spec.initialTilt[1] + t * spec.speed[1];
-      ringGroup.rotation.z = spec.initialTilt[2] + t * spec.speed[2];
-    }
+    if (glowMat) glowMat.uniforms.uTime.value = t;
   });
 
   return (
@@ -285,23 +264,15 @@ export function HorizonField() {
         renderOrder={2}
       />
 
-      {/* 3 monumental slow-turning concentric basalt-and-brass architectural rings */}
-      <group name="horizon-architectural-rings">
-        {ringGeometries.map(({ spec, stoneGeo, brassGeo }, index) => (
-          <group
-            key={spec.id}
-            name={spec.id}
-            ref={(el) => {
-              ringRefs.current[index] = el;
-            }}
-            position={spec.position}
-            rotation={spec.initialTilt}
-          >
-            <mesh geometry={stoneGeo} material={stoneRingMaterial} />
-            <mesh geometry={brassGeo} material={brassRingMaterial} />
-          </group>
-        ))}
-      </group>
+      {/* Warm kiln-amber atmospheric horizon glow far behind the wave ridge */}
+      <mesh
+        ref={glowMeshRef}
+        name="horizon-kiln-glow"
+        position={[0, 0.25, -46]}
+        geometry={glowGeometry}
+        material={glowMaterial}
+        renderOrder={2}
+      />
     </group>
   );
 }

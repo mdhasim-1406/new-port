@@ -21,17 +21,31 @@ import {
   setRotundaHovered,
   subscribeInspectedProject,
 } from '../lib/sanctuaryStore';
-import type { ProjectIndex } from '../types/sanctuary';
+import type { ProjectId, ProjectIndex } from '../types/sanctuary';
+import { RelicAttachments } from './relics/RelicAttachments';
 
 const ROTUNDA_CENTER: [number, number, number] = [0, 0, -15.5];
 const PLINTH_RADIUS = 3.6;
 const HALF_PI = Math.PI / 2;
 const TAU = Math.PI * 2;
 const IDLE_DRIFT_SPEED = 0.09;
-const RELIC_BASE_Y = 0.56;
-const RELIC_TARGET_HEIGHT = 1.65;
-const MILLED_RIB_COUNT = 24;
+const RELIC_BASE_Y = 0.07;
+const RELIC_SCALE = 1.2;
 const PROJECT_INDICES: readonly ProjectIndex[] = [0, 1, 2, 3];
+
+const PROJECT_IDS: Record<ProjectIndex, ProjectId> = {
+  0: 'aircast',
+  1: 'fraudshield',
+  2: 'helpdesk',
+  3: 'aegis',
+};
+
+const RELIC_ACCENT_HEX: Record<ProjectIndex, string> = {
+  0: '#38BDF8',
+  1: '#E11D48',
+  2: '#F59E0B',
+  3: '#F59E0B',
+};
 
 const RELIC_MODEL_URLS: Record<ProjectIndex, string> = {
   0: '/models/relic-aircast.glb',
@@ -45,7 +59,8 @@ const extendMeshoptLoader: ExtendGLTFLoader = (loader) => {
   loader.setMeshoptDecoder(MeshoptDecoder);
 };
 
-// Preload secondary exhibition relics with Meshopt decoder
+// Preload all 4 exhibition relics with Meshopt decoder
+useGLTF.preload(RELIC_MODEL_URLS[0], true, false, extendMeshoptLoader);
 useGLTF.preload(RELIC_MODEL_URLS[1], true, false, extendMeshoptLoader);
 useGLTF.preload(RELIC_MODEL_URLS[2], true, false, extendMeshoptLoader);
 useGLTF.preload(RELIC_MODEL_URLS[3], true, false, extendMeshoptLoader);
@@ -71,8 +86,9 @@ interface MorphBinding {
 
 interface PreparedRelicAsset {
   scene: THREE.Group;
+  cloned: THREE.Object3D;
+  clonedMaterials: THREE.Material[];
   morphBindings: MorphBinding[];
-  childObjects: THREE.Object3D[];
 }
 
 class RelicModelBoundary extends Component<
@@ -104,7 +120,7 @@ function slotBaseAngle(index: ProjectIndex): number {
 }
 
 /**
- * Low-profile open-center basalt plinth ring so Track B's etched arena floor
+ * Low-profile open-center basalt plinth ring so the etched arena floor
  * at (0, 0, -15.5) transitions seamlessly through the rotunda center.
  */
 function buildPlinthRingGeometry(): THREE.LatheGeometry {
@@ -123,24 +139,20 @@ function buildPlinthRingGeometry(): THREE.LatheGeometry {
 }
 
 /**
- * Precision machined milled basalt-titanium instrument cradle
- * (base radius ~0.68, height ~0.42, recessed top seat).
+ * Sleek flush recessed docking ring (height: 0.08, outer radius: 0.78)
+ * so each relic's own Blender Plinth_Base (Y = 0) docks cleanly onto y ~ 0.07.
  */
-function buildCradleGeometry(): THREE.LatheGeometry {
+function buildDockingRingGeometry(): THREE.LatheGeometry {
   const profile = [
-    new THREE.Vector2(0.0, 0.02),
-    new THREE.Vector2(0.68, 0.02),
-    new THREE.Vector2(0.68, 0.068),
-    new THREE.Vector2(0.635, 0.096),
-    new THREE.Vector2(0.585, 0.125),
-    new THREE.Vector2(0.545, 0.355),
-    new THREE.Vector2(0.59, 0.395),
-    new THREE.Vector2(0.59, 0.44),
-    new THREE.Vector2(0.47, 0.44),
-    new THREE.Vector2(0.435, 0.412),
-    new THREE.Vector2(0.0, 0.412),
+    new THREE.Vector2(0.0, 0.004),
+    new THREE.Vector2(0.78, 0.004),
+    new THREE.Vector2(0.78, 0.056),
+    new THREE.Vector2(0.745, 0.084),
+    new THREE.Vector2(0.64, 0.084),
+    new THREE.Vector2(0.605, 0.068),
+    new THREE.Vector2(0.0, 0.068),
   ];
-  const geo = new THREE.LatheGeometry(profile, 48);
+  const geo = new THREE.LatheGeometry(profile, 64);
   geo.computeVertexNormals();
   return geo;
 }
@@ -150,40 +162,27 @@ function prepareNormalizedRelic(sourceScene: THREE.Group): PreparedRelicAsset {
   const cloned = sourceScene.clone(true);
   root.add(cloned);
 
-  root.updateMatrixWorld(true);
-  const rawBox = new THREE.Box3().setFromObject(cloned);
-  const rawSize = new THREE.Vector3();
-  rawBox.getSize(rawSize);
-
-  const safeHeight = Math.max(rawSize.y, 0.001);
-  let scale = RELIC_TARGET_HEIGHT / safeHeight;
-  const horizontalMax = Math.max(rawSize.x, rawSize.z);
-  if (horizontalMax * scale > 1.72) {
-    scale = 1.72 / Math.max(horizontalMax, 0.001);
-  }
-  cloned.scale.setScalar(scale);
-
-  root.updateMatrixWorld(true);
-  const scaledBox = new THREE.Box3().setFromObject(cloned);
-  const scaledCenter = new THREE.Vector3();
-  scaledBox.getCenter(scaledCenter);
-
-  // Center horizontally and align bottom seam cleanly to y = 0
-  cloned.position.x -= scaledCenter.x;
-  cloned.position.z -= scaledCenter.z;
-  cloned.position.y -= scaledBox.min.y;
-
   const morphBindings: MorphBinding[] = [];
-  const childObjects: THREE.Object3D[] = [];
+  const clonedMaterials: THREE.Material[] = [];
 
-  for (const child of cloned.children) {
-    childObjects.push(child);
-  }
-
+  // Isolate materials per instance so cached GLTF template state is never mutated
   cloned.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
       obj.castShadow = true;
       obj.receiveShadow = true;
+
+      if (Array.isArray(obj.material)) {
+        const nextMats = obj.material.map((m) => {
+          const matClone = m.clone();
+          clonedMaterials.push(matClone);
+          return matClone;
+        });
+        obj.material = nextMats;
+      } else if (obj.material) {
+        const matClone = obj.material.clone();
+        clonedMaterials.push(matClone);
+        obj.material = matClone;
+      }
 
       if (obj.morphTargetDictionary && obj.morphTargetInfluences) {
         const waveShiftIndex = obj.morphTargetDictionary.WaveShift;
@@ -194,77 +193,21 @@ function prepareNormalizedRelic(sourceScene: THREE.Group): PreparedRelicAsset {
     }
   });
 
-  return { scene: root, morphBindings, childObjects };
-}
+  cloned.scale.setScalar(RELIC_SCALE);
+  root.updateMatrixWorld(true);
 
-function applyAirCastMotion(asset: PreparedRelicAsset, wavePhase: number, rotZ: number): void {
-  for (const binding of asset.morphBindings) {
-    const influences = binding.mesh.morphTargetInfluences;
-    if (influences) {
-      influences[binding.waveShiftIndex] = wavePhase;
-    }
-  }
-  asset.scene.rotation.z = rotZ;
-}
+  // Align horizontal center and bottom seam using Plinth_Base when present so asymmetric
+  // holographic anchors stay centered over the docking ring.
+  const plinthBase = cloned.getObjectByName('Plinth_Base');
+  const alignBox = new THREE.Box3().setFromObject(plinthBase ?? cloned);
+  const alignCenter = new THREE.Vector3();
+  alignBox.getCenter(alignCenter);
 
-function applyFraudShieldMotion(
-  asset: PreparedRelicAsset,
-  breathe: number,
-  rotY: number,
-  elapsed: number,
-): void {
-  asset.scene.scale.set(breathe, 1, 1);
-  asset.scene.rotation.y = rotY;
-  for (let c = 0; c < asset.childObjects.length; c++) {
-    const obj = asset.childObjects[c];
-    if (obj) {
-      obj.rotation.z = Math.sin(elapsed * 1.05 + c * 1.4) * 0.014;
-    }
-  }
-}
+  cloned.position.x -= alignCenter.x;
+  cloned.position.z -= alignCenter.z;
+  cloned.position.y -= alignBox.min.y;
 
-function applyHelpdeskMotion(asset: PreparedRelicAsset, rotY: number, rotX: number): void {
-  asset.scene.rotation.y = rotY;
-  asset.scene.rotation.x = rotX;
-}
-
-function applyAegisMotion(asset: PreparedRelicAsset, rotY: number, rotX: number): void {
-  asset.scene.rotation.y = rotY;
-  asset.scene.rotation.x = rotX;
-}
-
-function CradleMilledRibs({
-  geometry,
-  material,
-}: {
-  geometry: THREE.BufferGeometry;
-  material: THREE.Material;
-}) {
-  const instancedRef = useRef<THREE.InstancedMesh>(null);
-
-  useEffect(() => {
-    const mesh = instancedRef.current;
-    if (!mesh) return;
-    const dummy = new THREE.Object3D();
-    for (let i = 0; i < MILLED_RIB_COUNT; i++) {
-      const a = (i / MILLED_RIB_COUNT) * TAU;
-      const r = 0.568;
-      dummy.position.set(Math.sin(a) * r, 0.245, Math.cos(a) * r);
-      dummy.rotation.set(0, a, 0);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-  }, []);
-
-  return (
-    <instancedMesh
-      ref={instancedRef}
-      args={[geometry, material, MILLED_RIB_COUNT]}
-      castShadow
-      receiveShadow
-    />
-  );
+  return { scene: root, cloned, clonedMaterials, morphBindings };
 }
 
 function RelicModelInstance({
@@ -284,24 +227,37 @@ function RelicModelInstance({
     onPrepared(index, prepared);
     return () => {
       onPrepared(index, null);
+      for (const mat of prepared.clonedMaterials) {
+        mat.dispose();
+      }
     };
   }, [index, onPrepared, prepared]);
 
-  return <primitive object={prepared.scene} />;
+  return (
+    <>
+      <primitive object={prepared.scene} />
+      <RelicAttachments
+        projectId={PROJECT_IDS[index]}
+        clonedScene={prepared.cloned}
+        isFront={index === 0}
+        isHovered={false}
+      />
+    </>
+  );
 }
 
 /**
- * Interactive 4-cradle exhibition rotunda centered at (0, 0, -15.5).
- * Features milled basalt-titanium instrument cradles, Meshopt GLB relics,
- * hover-brake, drag/swipe inertia, and close-up relic orbit spin during
- * spatial case-study inspection.
+ * Interactive 4-station exhibition rotunda centered at (0, 0, -15.5) with
+ * front spotlight anchor at (0, 1.35, -11.9). Features flush recessed docking
+ * rings, Meshopt GLB relics with anchored holographic rigs, hover-brake,
+ * drag/swipe inertia, and close-up relic orbit spin during inspection.
  */
 export function RelicRotunda() {
   const gl = useThree((state) => state.gl);
   const turntableRef = useRef<THREE.Group>(null);
   const relicGroupRefs = useRef<(THREE.Group | null)[]>([null, null, null, null]);
   const relicSpinRefs = useRef<(THREE.Group | null)[]>([null, null, null, null]);
-  const cradleCollarMatRefs = useRef<(THREE.MeshStandardMaterial | null)[]>([
+  const dockingGrooveMatRefs = useRef<(THREE.MeshStandardMaterial | null)[]>([
     null,
     null,
     null,
@@ -325,7 +281,6 @@ export function RelicRotunda() {
   const inspectSpinYRef = useRef(0);
   const inspectSpinVelRef = useRef(0);
   const inspectTiltXRef = useRef(0);
-  const aegisBankRef = useRef({ x: 0, y: 0 });
 
   const gestureRef = useRef<DragGestureState>({
     pointerId: null,
@@ -343,22 +298,14 @@ export function RelicRotunda() {
 
   const geometries = useMemo(() => {
     const plinthRing = buildPlinthRingGeometry();
-    const cradle = buildCradleGeometry();
-    const rib = new THREE.BoxGeometry(0.024, 0.22, 0.032);
-    const ribMaterial = new THREE.MeshStandardMaterial({
-      color: '#2F3633',
-      roughness: 0.36,
-      metalness: 0.7,
-    });
-    return { plinthRing, cradle, rib, ribMaterial };
+    const dockingRing = buildDockingRingGeometry();
+    return { plinthRing, dockingRing };
   }, []);
 
   useEffect(() => {
     return () => {
       geometries.plinthRing.dispose();
-      geometries.cradle.dispose();
-      geometries.rib.dispose();
-      geometries.ribMaterial.dispose();
+      geometries.dockingRing.dispose();
     };
   }, [geometries]);
 
@@ -531,7 +478,8 @@ export function RelicRotunda() {
 
       if (g.gestureMode === 'pending') {
         if (Math.hypot(dx, dy) < 5) return;
-        const allowVerticalInInspection = g.isInspectionDrag || sanctuaryStore.inspectedProjectId !== null;
+        const allowVerticalInInspection =
+          g.isInspectionDrag || sanctuaryStore.inspectedProjectId !== null;
         if (!allowVerticalInInspection && Math.abs(dy) > Math.abs(dx) * 1.1) {
           g.pointerId = null;
           g.gestureMode = 'scroll';
@@ -757,7 +705,7 @@ export function RelicRotunda() {
     sanctuaryStore.rotundaAngle = angleRef.current;
     sanctuaryStore.rotundaAngularVelocity = velRef.current;
 
-    // Active front cradle detection
+    // Active front station detection
     let bestIdx: ProjectIndex = lastActiveIndexRef.current;
     let bestCos = -2;
     for (const idx of PROJECT_INDICES) {
@@ -772,13 +720,7 @@ export function RelicRotunda() {
       setActiveProjectIndex(bestIdx);
     }
 
-    // Per-cradle illumination, hover lift, and per-relic sculptural motion
     const elapsed = state.clock.elapsedTime;
-    const pointerX = reduced ? 0 : THREE.MathUtils.clamp(sanctuaryStore.pointer.x, -1, 1);
-    const pointerY = reduced ? 0 : THREE.MathUtils.clamp(sanctuaryStore.pointer.y, -1, 1);
-
-    aegisBankRef.current.y = THREE.MathUtils.damp(aegisBankRef.current.y, pointerX * 0.24, 4.5, dt);
-    aegisBankRef.current.x = THREE.MathUtils.damp(aegisBankRef.current.x, -pointerY * 0.14, 4.5, dt);
 
     for (const idx of PROJECT_INDICES) {
       const isRelicHovered = hoveredRelicRef.current === idx;
@@ -791,7 +733,7 @@ export function RelicRotunda() {
         dt,
       );
 
-      const targetRim = isFront && isInspecting ? 1.0 : isRelicHovered ? 0.92 : isFront ? 0.48 : 0.08;
+      const targetRim = isFront && isInspecting ? 1.0 : isRelicHovered ? 0.92 : isFront ? 0.55 : 0.1;
       hoverRimRefs.current[idx] = THREE.MathUtils.damp(
         hoverRimRefs.current[idx],
         targetRim,
@@ -799,21 +741,20 @@ export function RelicRotunda() {
         dt,
       );
 
-      const collarMat = cradleCollarMatRefs.current[idx];
-      if (collarMat) {
-        collarMat.emissiveIntensity = 0.14 + hoverRimRefs.current[idx] * 1.35;
-        collarMat.emissive.set(isFront && (isRelicHovered || isInspecting) ? '#B54636' : '#C69B6D');
+      const grooveMat = dockingGrooveMatRefs.current[idx];
+      if (grooveMat) {
+        grooveMat.emissiveIntensity = 0.18 + hoverRimRefs.current[idx] * 1.45;
+        grooveMat.emissive.set(
+          isFront || isRelicHovered ? RELIC_ACCENT_HEX[idx] : '#C69B6D',
+        );
       }
 
       const relicGroup = relicGroupRefs.current[idx];
       if (relicGroup) {
-        const gentleBob = reduced ? 0 : Math.sin(elapsed * 1.15 + idx * 1.57) * 0.015;
-        relicGroup.position.y = RELIC_BASE_Y + hoverLiftRefs.current[idx] * 0.065 + gentleBob;
+        relicGroup.position.y = RELIC_BASE_Y + hoverLiftRefs.current[idx] * 0.035;
       }
 
       const spinGroup = relicSpinRefs.current[idx];
-      const asset = relicAssetsRef.current[idx];
-
       if (spinGroup) {
         if (isFront) {
           spinGroup.rotation.y = inspectSpinYRef.current;
@@ -824,51 +765,20 @@ export function RelicRotunda() {
         }
       }
 
-      if (!asset) continue;
-
-      if (reduced) {
-        if (idx === 0) {
-          applyAirCastMotion(asset, 0, 0);
+      // Preserve optional WaveShift morph animation if present in template
+      const asset = relicAssetsRef.current[idx];
+      if (asset && idx === 0 && asset.morphBindings.length > 0) {
+        const wavePhase = reduced ? 0 : 0.5 + 0.5 * Math.sin(elapsed * 1.15);
+        for (const binding of asset.morphBindings) {
+          binding.mesh.morphTargetInfluences?.splice(binding.waveShiftIndex, 1, wavePhase);
         }
-        continue;
-      }
-
-      if (idx === 0) {
-        // 01 AirCast: gently animate WaveShift morphTargetInfluence + subtle harmonic breathe
-        applyAirCastMotion(
-          asset,
-          0.5 + 0.5 * Math.sin(elapsed * 1.15),
-          Math.cos(elapsed * 0.95) * 0.022,
-        );
-      } else if (idx === 1) {
-        // 02 FraudShield: subtle calm breathing tension between split monoliths / optical gleam
-        applyFraudShieldMotion(
-          asset,
-          1 + Math.sin(elapsed * 1.3) * 0.016,
-          Math.sin(elapsed * 0.52) * 0.075,
-          elapsed,
-        );
-      } else if (idx === 2) {
-        // 03 Helpdesk: slow watchmaker precision rotational micro-step / inner pulse
-        applyHelpdeskMotion(
-          asset,
-          elapsed * 0.24 + Math.sin(elapsed * 2.4) * 0.018,
-          Math.sin(elapsed * 0.65) * 0.035,
-        );
-      } else if (idx === 3) {
-        // 04 AEGIS: calm protective lateral banking following damped pointer X/Y
-        applyAegisMotion(
-          asset,
-          aegisBankRef.current.y + Math.sin(elapsed * 0.7) * 0.035,
-          aegisBankRef.current.x,
-        );
       }
     }
   });
 
   return (
     <group position={ROTUNDA_CENTER}>
-      {/* Open-center turntable plinth ring + 4 precision milled instrument cradles */}
+      {/* Open-center turntable plinth ring + 4 flush recessed docking rings */}
       <group
         ref={turntableRef}
         onPointerDown={(e) => startPointerGesture(e, null)}
@@ -889,7 +799,7 @@ export function RelicRotunda() {
           <meshStandardMaterial color="#C69B6D" roughness={0.34} metalness={0.82} />
         </mesh>
 
-        {/* 4 Milled Basalt-Titanium Instrument Cradles at exact 90 deg intervals */}
+        {/* 4 Flush Recessed Docking Rings at exact 90 deg intervals */}
         {PROJECT_INDICES.map((idx) => {
           const theta = slotBaseAngle(idx);
           const x = Math.sin(theta) * PLINTH_RADIUS;
@@ -897,20 +807,17 @@ export function RelicRotunda() {
 
           return (
             <group key={idx} position={[x, 0, z]} rotation={[0, theta, 0]}>
-              {/* Precision machined basalt-titanium cradle body */}
-              <mesh geometry={geometries.cradle} castShadow receiveShadow>
-                <meshStandardMaterial color="#232926" roughness={0.56} metalness={0.34} />
+              {/* Sleek dark basalt-titanium recessed docking ring (height: 0.08, r: 0.78) */}
+              <mesh geometry={geometries.dockingRing} castShadow receiveShadow>
+                <meshStandardMaterial color="#232926" roughness={0.54} metalness={0.36} />
               </mesh>
 
-              {/* 24 subtle vertical milled titanium ribs */}
-              <CradleMilledRibs geometry={geometries.rib} material={geometries.ribMaterial} />
-
-              {/* Razor-thin light-slit collar brightening on active front cradle */}
-              <mesh position={[0, 0.422, 0]} rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[0.562, 0.0085, 10, 64]} />
+              {/* Hairline brass / per-relic accent groove ring */}
+              <mesh position={[0, 0.084, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[0.692, 0.007, 10, 64]} />
                 <meshStandardMaterial
                   ref={(el) => {
-                    cradleCollarMatRefs.current[idx] = el;
+                    dockingGrooveMatRefs.current[idx] = el;
                   }}
                   color="#C69B6D"
                   emissive="#C69B6D"
@@ -920,24 +827,24 @@ export function RelicRotunda() {
                 />
               </mesh>
 
-              {/* Inner brushed titanium rim ring */}
-              <mesh position={[0, 0.441, 0]} rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[0.47, 0.007, 8, 48]} />
+              {/* Inner brushed-titanium docking seat trim */}
+              <mesh position={[0, 0.07, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[0.59, 0.006, 8, 48]} />
                 <meshStandardMaterial color="#3A423E" roughness={0.35} metalness={0.75} />
               </mesh>
 
               {/* Generous invisible hit cylinder for effortless hover/click/drag */}
               <mesh
-                position={[0, 1.32, 0]}
+                position={[0, 1.05, 0]}
                 onPointerDown={(e) => startPointerGesture(e, idx)}
                 onPointerOver={(e) => handleRelicPointerOver(e, idx)}
                 onPointerOut={(e) => handleRelicPointerOut(e, idx)}
               >
-                <cylinderGeometry args={[0.82, 0.72, 1.95, 20]} />
+                <cylinderGeometry args={[0.84, 0.76, 2.05, 20]} />
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
 
-              {/* Loaded Blender GLB Relic perched cleanly above cradle at y = 0.56 */}
+              {/* Loaded Blender GLB Relic docked cleanly into recessed ring at y = 0.07 */}
               <group
                 ref={(el) => {
                   relicGroupRefs.current[idx] = el;

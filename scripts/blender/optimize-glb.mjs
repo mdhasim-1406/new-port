@@ -24,9 +24,9 @@ const RELIC_TARGETS = [
   resized: resolve(`tmp/relic-${name}-resized.glb`),
   webp: resolve(`tmp/relic-${name}-webp.glb`),
   output: resolve(`public/models/relic-${name}.glb`),
-  maxBytes: 220 * 1024,
-  minTris: 6_000,
-  maxTris: 12_000,
+  maxBytes: 280 * 1024,
+  minTris: 7_000,
+  maxTris: 15_000,
   texSize: '512',
 }));
 
@@ -119,10 +119,10 @@ if (process.argv.includes('--relics')) {
     totalBytes += optimizeTarget(target);
   }
   const totalKb = (totalBytes / 1024).toFixed(1);
-  const maxTotalBytes = 850 * 1024;
-  console.log(`\n[assets:optimize] Total relics size: ${totalKb} KB (budget 850 KB)`);
+  const maxTotalBytes = Math.round(1.05 * 1024 * 1024);
+  console.log(`\n[assets:optimize] Total relics size: ${totalKb} KB (budget ${(maxTotalBytes / 1024).toFixed(0)} KB)`);
   if (totalBytes >= maxTotalBytes) {
-    console.error(`[assets:optimize] FAIL: Total relics size (${totalKb} KB) exceeds 850 KB budget.`);
+    console.error(`[assets:optimize] FAIL: Total relics size (${totalKb} KB) exceeds 1.05 MB budget.`);
     process.exit(1);
   }
 } else if (process.argv.includes('--m1')) {
