@@ -47,3 +47,30 @@
   opacity: 0.022;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
+
+@keyframes ai-cursor-blink {
+  0%, 48% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0.18;
+  }
+}
+
+.ai-token-active::after {
+  content: "▍";
+  display: inline-block;
+  margin-left: 0.25rem;
+  color: #38BDF8;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  line-height: 1;
+  animation: ai-cursor-blink 0.85s steps(1, end) infinite;
+}
+
+.ai-cursor-block {
+  display: inline-block;
+  margin-left: 0.35rem;
+  color: #38BDF8;
+  animation: ai-cursor-blink 0.9s steps(1, end) infinite;
+}

@@ -8,36 +8,34 @@ interface DwellKnot {
  * C1 piecewise cubic Hermite knots mapping raw scroll progress (0..1)
  * to eased camera rail progress (0..1).
  *
- * Stage 6.1 Door-First Threshold & Dual-Realm 2-Beat Dwell Timing (720vh spacer):
- * - 00-A Sealed Vault:     0.00 -> 0.00 (0.000-0.015 idle cursor-lit vault)
- * - 00-B Door-First Unlock:0.015-> 0.09 (linear 1:1 unlock while camera stays in front!)
- * - 00-C Clean Entry:      0.09 -> 0.165(glides through wide-open circular gate into Rotunda)
- * - 01 Rotunda:            0.32 -> 0.32 (0.165-0.46, plateau 0.21-0.44 -> 0.295-0.355)
- * -    Quantum Breach:     0.52 -> 0.52 (0.46-0.54 Event Horizon, peak flash/swap at exact 0.52)
- * - 02-A Capabilities:     0.60 -> 0.60 (0.54-0.67 Waveguide Beat A dwell)
- * - 02-B Principles:       0.73 -> 0.73 (0.67-0.80 Waveguide Beat B + pylon parting)
- * - 03 Contact Realm:      1.00 -> 1.00 (0.80-1.00 Cryostat Monolith dwell)
+ * Stage 6.2 Frictionless 780vh Choreography & Composed Chamber 02 Screentime:
+ * - 00 / THRESHOLD:        0.00 -> 0.15 (linear door unlock 0.00-0.085, tunnel glide 0.085-0.15)
+ * - 01 / ROTUNDA:          0.15 -> 0.44 (dwell 0.30, smooth breathing motion without flat dead spots)
+ * -    QUANTUM BREACH:     0.44 -> 0.52 (peak flash & Dimension Swap at exact t = 0.50)
+ * - 02-A CAPABILITIES:     0.52 -> 0.67 (dwell 0.59, live streaming Capability Matrix)
+ * - 02-B PRINCIPLES:       0.67 -> 0.82 (dwell 0.74, live streaming Engineering Principles + parting gates)
+ * - 03 / CONTACT REALM:    0.82 -> 1.00 (dwell 1.00, Cryostat reveals 0.79 -> 0.86)
  *
  * Every segment satisfies alpha^2 + beta^2 <= 9 (Fritsch-Carlson condition)
  * with strictly positive slopes, guaranteeing C1 continuity and strict monotonicity.
  */
 export const DWELL_KNOTS: readonly DwellKnot[] = [
   { x: 0.0, y: 0.0, m: 1.0 },
-  { x: 0.09, y: 0.09, m: 1.0 },
-  { x: 0.165, y: 0.23, m: 1.8 },
-  { x: 0.21, y: 0.295, m: 0.32 },
-  { x: 0.32, y: 0.32, m: 0.22 },
-  { x: 0.44, y: 0.355, m: 0.35 },
-  { x: 0.48, y: 0.44, m: 2.0 },
-  { x: 0.52, y: 0.52, m: 1.85 },
-  { x: 0.57, y: 0.585, m: 0.6 },
-  { x: 0.6, y: 0.6, m: 0.32 },
-  { x: 0.65, y: 0.64, m: 0.9 },
-  { x: 0.7, y: 0.715, m: 0.55 },
-  { x: 0.73, y: 0.73, m: 0.32 },
-  { x: 0.78, y: 0.765, m: 0.95 },
-  { x: 0.84, y: 0.855, m: 1.35 },
-  { x: 1.0, y: 1.0, m: 0.35 },
+  { x: 0.085, y: 0.085, m: 1.0 },
+  { x: 0.15, y: 0.21, m: 1.65 },
+  { x: 0.21, y: 0.27, m: 0.45 },
+  { x: 0.30, y: 0.30, m: 0.35 },
+  { x: 0.42, y: 0.355, m: 0.55 },
+  { x: 0.46, y: 0.435, m: 1.75 },
+  { x: 0.50, y: 0.50, m: 1.75 },
+  { x: 0.55, y: 0.57, m: 0.8 },
+  { x: 0.59, y: 0.59, m: 0.45 },
+  { x: 0.64, y: 0.63, m: 0.85 },
+  { x: 0.70, y: 0.715, m: 0.65 },
+  { x: 0.74, y: 0.74, m: 0.45 },
+  { x: 0.79, y: 0.78, m: 0.9 },
+  { x: 0.85, y: 0.86, m: 1.15 },
+  { x: 1.0, y: 1.0, m: 0.45 },
 ] as const;
 
 function evaluateHermiteSegment(k0: DwellKnot, k1: DwellKnot, x: number): number {

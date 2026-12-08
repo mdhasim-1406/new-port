@@ -309,7 +309,7 @@ export function ArenaParticles() {
     const corePoints = corePointsRef.current;
     const coreMat = coreMatRef.current;
     if (corePoints && coreMat) {
-      const coreVisible = eased < 0.54;
+      const coreVisible = eased < 0.52;
       corePoints.visible = coreVisible;
       if (coreVisible) {
         coreMat.uniforms.uPixelRatio.value = Math.min(viewport.dpr || 1, 1.5);
@@ -323,7 +323,7 @@ export function ArenaParticles() {
     const streakMat = streakMatRef.current;
     if (streakMesh && streakMat) {
       const streakActive =
-        !reducedMotionRef.current && breach > 0.05 && eased < 0.54;
+        !reducedMotionRef.current && breach > 0.05 && eased < 0.52;
       streakMesh.visible = streakActive;
 
       if (streakActive) {

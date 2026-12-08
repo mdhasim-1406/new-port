@@ -48,7 +48,7 @@ function resolveScrollTargetY(target: string | number): number {
 }
 
 /**
- * Initializes sanctuary scroll tracking over the 600vh spacer element,
+ * Initializes sanctuary scroll tracking over the 780vh spacer element,
  * syncing Lenis smooth scrolling with GSAP ScrollTrigger and updating
  * sanctuaryStore progress, dwell-eased progress, velocity, and active chamber.
  * Respects `prefers-reduced-motion: reduce` with a native scroll fallback.
@@ -83,8 +83,9 @@ export function initSanctuaryScroll(spacerEl: HTMLElement | null): () => void {
 
   if (!prefersReducedMotion) {
     lenis = new Lenis({
-      duration: 1.25,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      lerp: 0.105,
+      wheelMultiplier: 1.08,
+      touchMultiplier: 1.35,
       smoothWheel: true,
     });
     lenis.scrollTo(0, { immediate: true });

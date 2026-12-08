@@ -53,7 +53,7 @@ export function SanctuaryFrame() {
         progressBarRef.current.style.transform = `scaleY(${next})`;
       }
       const eased = sanctuaryStore.easedProgress;
-      const breachingNow = eased >= 0.46 && eased < 0.54;
+      const breachingNow = eased >= 0.44 && eased < 0.52;
       if (breachingNow !== lastBreaching) {
         lastBreaching = breachingNow;
         setIsBreaching(breachingNow);

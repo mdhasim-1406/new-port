@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
+import { sanctuaryStore } from '../lib/sanctuaryStore';
 import { CameraRail } from './CameraRail';
 import { PostFX } from './PostFX';
 import { SanctuaryWorld } from './SanctuaryWorld';
@@ -60,16 +61,35 @@ function SanctuaryStaticFallback() {
 }
 
 /**
- * Fixed full-viewport R3F Canvas for The Basalt Archive with graceful WebGL fallback
- * (ErrorBoundary, capability probe, and webglcontextlost recovery).
+ * Single-pass native WebGL <Canvas> (zero FBO post-processing) paired with
+ * zero-GPU CSS edge vignette and compositor-driven `breachFlash` portal veil.
  */
 export function SanctuaryCanvas() {
   const [webglSupported] = useState<boolean>(() => canCreateWebGLContext());
   const [contextLost, setContextLost] = useState(false);
+  const [maxDpr] = useState<number>(() =>
+    typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.45) : 1.45,
+  );
+  const [dpr, setDpr] = useState<number>(maxDpr);
+  const breachVeilRef = useRef<HTMLDivElement>(null);
   const cleanupContextListenersRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    let rafId = 0;
+    let lastFlash = -1;
+
+    const syncBreachVeil = () => {
+      const next = Math.min(1, Math.max(0, sanctuaryStore.breachFlash));
+      if (Math.abs(next - lastFlash) > 0.002 && breachVeilRef.current) {
+        lastFlash = next;
+        breachVeilRef.current.style.opacity = next.toFixed(3);
+      }
+      rafId = window.requestAnimationFrame(syncBreachVeil);
+    };
+
+    rafId = window.requestAnimationFrame(syncBreachVeil);
     return () => {
+      window.cancelAnimationFrame(rafId);
       cleanupContextListenersRef.current?.();
       cleanupContextListenersRef.current = null;
     };
@@ -86,8 +106,8 @@ export function SanctuaryCanvas() {
     >
       <CanvasErrorBoundary fallback={<SanctuaryStaticFallback />}>
         <Canvas
-          shadows
-          dpr={[1, 1.5]}
+          shadows={false}
+          dpr={dpr}
           camera={{ position: [0, 1.35, 14.5], fov: 42, near: 0.1, far: 140 }}
           gl={{
             antialias: true,
@@ -116,10 +136,33 @@ export function SanctuaryCanvas() {
           <Suspense fallback={null}>
             <SanctuaryWorld />
             <CameraRail />
-            <PostFX />
+            <PostFX maxDpr={maxDpr} onDprChange={setDpr} />
           </Suspense>
         </Canvas>
       </CanvasErrorBoundary>
+
+      {/* Zero-GPU edge vignette */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-10"
+        style={{
+          background:
+            'radial-gradient(ellipse 84% 78% at 50% 50%, rgba(12,16,15,0) 56%, rgba(12,16,15,0.44) 100%)',
+        }}
+      />
+
+      {/* Lightweight GPU-composited Quantum Breach flash veil driven directly via RAF */}
+      <div
+        ref={breachVeilRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-10"
+        style={{
+          opacity: 0,
+          willChange: 'opacity',
+          background:
+            'radial-gradient(circle, rgba(235,226,210,0.92) 0%, rgba(56,189,248,0.28) 55%, rgba(7,11,14,0) 100%)',
+        }}
+      />
     </div>
   );
 }

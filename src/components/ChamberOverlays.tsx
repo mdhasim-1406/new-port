@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  CAPABILITIES,
-  PROCESS_PRINCIPLES,
   PROFILE,
   PROJECTS,
-  TOOLBOX_ROWS,
 } from '../data/portfolio';
 import {
   flyToChamber,
@@ -25,6 +22,7 @@ import {
 } from '../lib/sanctuaryStore';
 import type { ChamberIndex, ProjectId, ProjectIndex, QuantumBeatId } from '../types/sanctuary';
 import { CopyEmailButton } from './CopyEmailButton';
+import { QuantumAIConsole } from './QuantumAIConsole';
 
 const CHAMBER_TRANSITION = {
   duration: 0.38,
@@ -307,124 +305,10 @@ function QuantumFieldChamber({
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
       className="pointer-events-none relative flex h-full w-full items-center justify-center px-[var(--gutter)]"
     >
-      {/* Centered inside the wide unobstructed waveguide corridor lane (pylons sit at x = ±7.4) */}
-      <div className="mx-auto w-full max-w-[720px] bg-[radial-gradient(ellipse_74%_70%_at_50%_50%,rgba(7,11,14,0.72)_0%,rgba(7,11,14,0.32)_66%,rgba(7,11,14,0)_100%)] px-4 py-6 [text-shadow:0_2px_20px_rgba(7,11,14,0.95)] sm:px-6">
-        <div className="flex items-center justify-between border-b border-[var(--hairline)] pb-2.5">
-          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--signal-brass)] sm:text-[11px]">
-            {quantumBeat === 'capabilities'
-              ? '02-A / QUANTUM FIELD · CAPABILITIES & STACK'
-              : '02-B / QUANTUM FIELD · 5 ENGINEERING PRINCIPLES'}
-          </span>
-          <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-[#38BDF8] sm:inline">
-            WAVEGUIDE CORRIDOR
-          </span>
-        </div>
-
-        <AnimatePresence mode="wait">
-          {quantumBeat === 'capabilities' ? (
-            <motion.div
-              key="beat-02-a"
-              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-              animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-              transition={{ duration: prefersReducedMotion ? 0.1 : 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-4"
-            >
-              <ul className="pointer-events-auto divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
-                {CAPABILITIES.map((pillar, idx) => (
-                  <li
-                    key={pillar.index}
-                    onMouseEnter={() => setHoveredCapabilityIndex(idx)}
-                    onMouseLeave={() => setHoveredCapabilityIndex(null)}
-                    className="group py-2.5 transition-colors duration-200"
-                  >
-                    <div className="flex items-baseline justify-between gap-3">
-                      <div className="flex items-baseline gap-2.5">
-                        <span className="font-mono text-[10px] text-[var(--signal-brass)] transition-colors group-hover:text-[#38BDF8]">
-                          {pillar.index}
-                        </span>
-                        <span className="text-[14px] font-medium tracking-[-0.015em] text-[var(--ink-primary)] sm:text-[15px]">
-                          {pillar.title}
-                        </span>
-                      </div>
-                      <span className="hidden font-mono text-[10px] text-[#38BDF8]/80 sm:inline">
-                        {pillar.tools.slice(0, 4).join(' · ')}
-                      </span>
-                    </div>
-                    <p className="mt-1 pl-6 text-[12px] leading-[1.45] text-[var(--ink-muted)] sm:text-[12.5px]">
-                      {pillar.description}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-
-              {/* Compact Toolbox Summary */}
-              <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 border-t border-[var(--hairline)] pt-3 sm:grid-cols-4">
-                {TOOLBOX_ROWS.slice(0, 4).map((row) => (
-                  <div key={row.category}>
-                    <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--signal-brass)]">
-                      {row.category}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[10px] leading-[1.4] text-[var(--ink-primary)]/80">
-                      {row.items.slice(0, 3).join(' · ')}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="beat-02-b"
-              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-              animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-              transition={{ duration: prefersReducedMotion ? 0.1 : 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-4"
-            >
-              <ul className="divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
-                {PROCESS_PRINCIPLES.map((principle) => (
-                  <li key={principle.index} className="py-2.5 sm:py-3">
-                    <div className="flex items-baseline gap-3">
-                      <span className="shrink-0 font-mono text-[10px] text-[#38BDF8]">
-                        {principle.index}
-                      </span>
-                      <h2 className="text-[14px] font-medium tracking-[-0.015em] text-[var(--ink-primary)] sm:text-[15px]">
-                        {principle.title}
-                      </h2>
-                    </div>
-                    <p className="mt-1 pl-6 text-[12px] leading-[1.45] text-[var(--ink-muted)] sm:text-[12.5px]">
-                      {principle.detail}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Subtle 2-Beat Corridor Progress Footer */}
-        <div className="mt-4 flex items-center justify-between border-t border-[var(--hairline)] pt-2.5 font-mono text-[9px] uppercase tracking-[0.18em] sm:text-[10px]">
-          <span
-            className={
-              quantumBeat === 'capabilities'
-                ? 'text-[var(--signal-brass)]'
-                : 'text-[var(--ink-muted)]/60'
-            }
-          >
-            02-A CAPABILITIES
-          </span>
-          <span className="text-[var(--ink-muted)]/45">·</span>
-          <span
-            className={
-              quantumBeat === 'principles'
-                ? 'text-[#38BDF8]'
-                : 'text-[var(--ink-muted)]/60'
-            }
-          >
-            02-B PRINCIPLES
-          </span>
-        </div>
-      </div>
+      <QuantumAIConsole
+        quantumBeat={quantumBeat}
+        prefersReducedMotion={prefersReducedMotion}
+      />
     </motion.section>
   );
 }
@@ -576,13 +460,13 @@ export function ChamberOverlays() {
     () => sanctuaryStore.isIndexOpen,
   );
   const [quantumFieldReady, setQuantumFieldReady] = useState<boolean>(
-    () => sanctuaryStore.easedProgress >= 0.54,
+    () => sanctuaryStore.easedProgress >= 0.52,
   );
   const [quantumBeat, setQuantumBeat] = useState<QuantumBeatId>(() =>
     sanctuaryStore.easedProgress >= 0.67 ? 'principles' : 'capabilities',
   );
   const [transitionSilenced, setTransitionSilenced] = useState<boolean>(
-    () => sanctuaryStore.easedProgress > 0.46 && sanctuaryStore.easedProgress < 0.54,
+    () => sanctuaryStore.easedProgress > 0.44 && sanctuaryStore.easedProgress < 0.52,
   );
 
   useEffect(() => {
@@ -601,20 +485,20 @@ export function ChamberOverlays() {
     };
   }, []);
 
-  // Strict transition silence during the 0.46..0.54 Quantum Breach Event Horizon
-  // plus continuous Beat 02-A (0.54-0.67) <-> Beat 02-B (0.67-0.80) crossfade tracking
+  // Strict transition silence during the 0.44..0.52 Quantum Breach Event Horizon
+  // plus continuous Beat 02-A (0.52-0.67) <-> Beat 02-B (0.67-0.82) tracking
   useEffect(() => {
     let rafId = 0;
-    let lastReady = sanctuaryStore.easedProgress >= 0.54;
+    let lastReady = sanctuaryStore.easedProgress >= 0.52;
     let lastSilenced =
-      sanctuaryStore.easedProgress > 0.46 && sanctuaryStore.easedProgress < 0.54;
+      sanctuaryStore.easedProgress > 0.44 && sanctuaryStore.easedProgress < 0.52;
     let lastBeat: QuantumBeatId =
       sanctuaryStore.easedProgress >= 0.67 ? 'principles' : 'capabilities';
 
     const watchThreshold = () => {
       const p = sanctuaryStore.easedProgress;
-      const nextReady = p >= 0.54;
-      const nextSilenced = p > 0.46 && p < 0.54;
+      const nextReady = p >= 0.52;
+      const nextSilenced = p > 0.44 && p < 0.52;
       const nextBeat: QuantumBeatId = p >= 0.67 ? 'principles' : 'capabilities';
       if (nextReady !== lastReady) {
         lastReady = nextReady;

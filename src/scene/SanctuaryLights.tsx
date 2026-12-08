@@ -22,16 +22,17 @@ const RELIC_ACCENT_COLORS: Record<ProjectIndex, THREE.Color> = {
 };
 
 /**
- * Dual-Realm Atmosphere & Studio Lighting:
- * - Realm A (t < 0.60): Obsidian & Pine (#101312 / #111714, fog 0.042) with crisp
- *   neutral-warm Key (#F0E4D4) and dynamic per-relic rim & floor spotlight tinting.
- * - Realm B (t >= 0.60): Instant crisp swap behind the portal flash into vast deep
- *   Quantum Vacuum (#080C10 / #0A1116, fog 0.026).
+ * Dual-Realm Atmosphere & Isolated Lighting:
+ * - Realm A lights live strictly inside `realmALightsRef` (`visible = !isQuantum`)
+ * - Realm B ambient/hemisphere lights live inside `realmBLightsRef` (`visible = isQuantum`)
+ *   so Three.js never evaluates unused shadowless lights across inactive realms.
  */
 export function SanctuaryLights() {
   const reducedMotionRef = useReducedMotionRef();
   const bgColorRef = useRef<THREE.Color | null>(null);
   const fogRef = useRef<THREE.FogExp2 | null>(null);
+  const realmALightsRef = useRef<THREE.Group>(null);
+  const realmBLightsRef = useRef<THREE.Group>(null);
   const rimLightRef = useRef<THREE.SpotLight | null>(null);
   const floorPoolLightRef = useRef<THREE.SpotLight | null>(null);
   const prevQuantumRef = useRef(false);
@@ -43,7 +44,13 @@ export function SanctuaryLights() {
   useFrame((_state, delta) => {
     const isQuantum = sanctuaryStore.activeRealm === 'quantum';
 
-    // Crisp portal backdrop & fog shift right on the t = 0.60 dimension boundary
+    if (realmALightsRef.current) {
+      realmALightsRef.current.visible = !isQuantum;
+    }
+    if (realmBLightsRef.current) {
+      realmBLightsRef.current.visible = isQuantum;
+    }
+
     if (bgColorRef.current && fogRef.current && isQuantum !== prevQuantumRef.current) {
       prevQuantumRef.current = isQuantum;
       if (isQuantum) {
@@ -112,66 +119,69 @@ export function SanctuaryLights() {
         />
       </Environment>
 
-      <ambientLight color="#111815" intensity={0.44} />
-      <hemisphereLight args={['#283B32', '#0C100F', 0.52]} />
+      {/* Strictly isolated Realm A lights (visible = false when in Quantum Realm B) */}
+      <group ref={realmALightsRef} name="realm-a-lights">
+        <ambientLight color="#111815" intensity={0.44} />
+        <hemisphereLight args={['#283B32', '#0C100F', 0.52]} />
 
-      {/* Managed spotlight targets */}
-      <primitive object={thresholdTarget} position={[0, 2.35, 6.0]} />
-      <primitive object={frontRelicTarget} position={[0, 1.35, -11.9]} />
-      <primitive object={floorPoolTarget} position={[0, 0.25, -11.9]} />
+        <primitive object={thresholdTarget} position={[0, 2.35, 6.0]} />
+        <primitive object={frontRelicTarget} position={[0, 1.35, -11.9]} />
+        <primitive object={floorPoolTarget} position={[0, 0.25, -11.9]} />
 
-      {/* Threshold Archway warm tungsten key (z = +6) */}
-      <spotLight
-        position={[0, 7.2, 6.2]}
-        target={thresholdTarget}
-        color="#E6C49A"
-        intensity={22}
-        distance={20}
-        angle={0.58}
-        penumbra={0.88}
-        decay={2}
-      />
+        <spotLight
+          position={[0, 7.2, 6.2]}
+          target={thresholdTarget}
+          color="#E6C49A"
+          intensity={22}
+          distance={20}
+          angle={0.58}
+          penumbra={0.88}
+          decay={2}
+        />
 
-      {/* Rotunda front relic Key Light: clean neutral-warm white (#F0E4D4) */}
-      <spotLight
-        position={[2.1, 6.4, -9.1]}
-        target={frontRelicTarget}
-        color="#F0E4D4"
-        intensity={46}
-        distance={22}
-        angle={0.39}
-        penumbra={0.62}
-        decay={2}
-      />
+        <spotLight
+          position={[2.1, 6.4, -9.1]}
+          target={frontRelicTarget}
+          color="#F0E4D4"
+          intensity={46}
+          distance={22}
+          angle={0.39}
+          penumbra={0.62}
+          decay={2}
+        />
 
-      {/* Dynamic per-relic grazing Rim Light targeting (0, 1.35, -11.9) */}
-      <spotLight
-        ref={rimLightRef}
-        position={[-2.7, 3.7, -14.7]}
-        target={frontRelicTarget}
-        color="#38BDF8"
-        intensity={24}
-        distance={16}
-        angle={0.44}
-        penumbra={0.68}
-        decay={2}
-      />
+        <spotLight
+          ref={rimLightRef}
+          position={[-2.7, 3.7, -14.7]}
+          target={frontRelicTarget}
+          color="#38BDF8"
+          intensity={24}
+          distance={16}
+          angle={0.44}
+          penumbra={0.68}
+          decay={2}
+        />
 
-      {/* Subtle downward floor accent pool around (0, 0.25, -11.9) */}
-      <spotLight
-        ref={floorPoolLightRef}
-        position={[0, 2.25, -11.9]}
-        target={floorPoolTarget}
-        color="#38BDF8"
-        intensity={4.5}
-        distance={5.2}
-        angle={0.56}
-        penumbra={0.92}
-        decay={2}
-      />
+        <spotLight
+          ref={floorPoolLightRef}
+          position={[0, 2.25, -11.9]}
+          target={floorPoolTarget}
+          color="#38BDF8"
+          intensity={4.5}
+          distance={5.2}
+          angle={0.56}
+          penumbra={0.92}
+          decay={2}
+        />
 
-      {/* Restrained brass core radiance at Rotunda center */}
-      <pointLight position={[0, 1.85, -15.5]} color="#C69B6D" intensity={4.2} distance={9.5} decay={2} />
+        <pointLight position={[0, 1.85, -15.5]} color="#C69B6D" intensity={4.2} distance={9.5} decay={2} />
+      </group>
+
+      {/* Strictly isolated Realm B atmospheric ambient fill (visible = false in Realm A) */}
+      <group ref={realmBLightsRef} name="realm-b-lights" visible={false}>
+        <ambientLight color="#0B141B" intensity={0.42} />
+        <hemisphereLight args={['#1F3646', '#070B0E', 0.45]} />
+      </group>
     </group>
   );
 }

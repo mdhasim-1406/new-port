@@ -30,7 +30,7 @@ export const CHAMBER_BANDS: readonly ChamberBand[] = [
     label: '00 / THRESHOLD',
     title: 'Threshold',
     start: 0.0,
-    end: 0.16,
+    end: 0.15,
     dwellCenter: 0.0,
   },
   {
@@ -39,9 +39,9 @@ export const CHAMBER_BANDS: readonly ChamberBand[] = [
     code: '01',
     label: '01 / ROTUNDA',
     title: 'Exhibition Rotunda',
-    start: 0.16,
-    end: 0.46,
-    dwellCenter: 0.32,
+    start: 0.15,
+    end: 0.44,
+    dwellCenter: 0.3,
   },
   {
     id: 'horizon',
@@ -49,9 +49,9 @@ export const CHAMBER_BANDS: readonly ChamberBand[] = [
     code: '02',
     label: '02 / QUANTUM FIELD',
     title: 'Quantum Field',
-    start: 0.46,
-    end: 0.8,
-    dwellCenter: 0.6,
+    start: 0.44,
+    end: 0.82,
+    dwellCenter: 0.59,
   },
   {
     id: 'clearing',
@@ -59,7 +59,7 @@ export const CHAMBER_BANDS: readonly ChamberBand[] = [
     code: '03',
     label: '03 / CONTACT REALM',
     title: 'Contact Realm',
-    start: 0.8,
+    start: 0.82,
     end: 1.0,
     dwellCenter: 1.0,
   },
@@ -371,6 +371,20 @@ export function focusRotundaIndex(index: number): void {
   } else {
     pendingRotundaIndex = normalized;
     setActiveProjectIndex(normalized);
+  }
+}
+
+export function flyToProgress(rawProgressTarget: number, duration = 1.15): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const clamped = Math.min(1, Math.max(0, rawProgressTarget));
+  const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  const targetY = clamped * maxScroll;
+
+  if (activeLenis) {
+    activeLenis.start();
+    activeLenis.scrollTo(targetY, { duration });
+  } else {
+    window.scrollTo({ top: targetY, behavior: 'smooth' });
   }
 }
 

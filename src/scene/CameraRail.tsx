@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { sanctuaryStore, setActiveRealm } from '../lib/sanctuaryStore';
 import type { RealmId } from '../types/sanctuary';
 
-const REALM_A_KNOTS = [0.0, 0.015, 0.09, 0.165, 0.32, 0.44, 0.49, 0.52] as const;
-const REALM_B_KNOTS = [0.52, 0.6, 0.73, 0.85, 1.0] as const;
+const REALM_A_KNOTS = [0.0, 0.015, 0.085, 0.15, 0.3, 0.42, 0.47, 0.5] as const;
+const REALM_B_KNOTS = [0.5, 0.59, 0.74, 0.85, 1.0] as const;
 const MAX_BANK_RAD = THREE.MathUtils.degToRad(2.0);
-const PORTAL_THRESHOLD = 0.52;
+const PORTAL_THRESHOLD = 0.5;
 
 // Verified Spatial Macro Inspection Camera Dive targets around front relic anchor (0, 1.35, -11.9)
 const DESKTOP_INSPECT_POS = new THREE.Vector3(0.0, 1.48, -8.25);
@@ -325,11 +325,11 @@ export function CameraRail() {
     scratch.targetPos.lerpVectors(scratch.posMobile, scratch.posDesktop, desktopWeight);
     scratch.targetLook.lerpVectors(scratch.lookMobile, scratch.lookDesktop, desktopWeight);
 
-    // Compute Quantum Breach telemetry (peaking cleanly at exact t = 0.52)
+    // Compute Quantum Breach telemetry (peaking cleanly at exact t = 0.50)
     const breachIntensity =
-      reduced || isInspecting ? 0 : computeAsymmetricBell(eased, 0.45, PORTAL_THRESHOLD, 0.555);
+      reduced || isInspecting ? 0 : computeAsymmetricBell(eased, 0.43, PORTAL_THRESHOLD, 0.54);
     const breachFlash =
-      reduced || isInspecting ? 0 : computeAsymmetricBell(eased, 0.505, PORTAL_THRESHOLD, 0.538);
+      reduced || isInspecting ? 0 : computeAsymmetricBell(eased, 0.485, PORTAL_THRESHOLD, 0.525);
 
     sanctuaryStore.breachIntensity = breachIntensity;
     sanctuaryStore.breachFlash = breachFlash;

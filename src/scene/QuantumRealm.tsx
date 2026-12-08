@@ -9,13 +9,13 @@ import { useReducedMotionRef } from './shaders/motionPreference';
 const PYLON_URL = '/models/quantum-pylon.glb';
 const CRYOSTAT_URL = '/models/quantum-cryostat.glb';
 const PYLON_Z_STATIONS = [5.0, 1.4, -2.2, -5.8, -9.4, -13.0, -16.6, -20.2, -24.6, -29.2] as const;
-const PYLON_HALF_WIDTH = 7.4;
+const PYLON_INSTANCE_COUNT = PYLON_Z_STATIONS.length * 2;
+const PYLON_HALF_WIDTH = 8.2;
 const PYLON_CANT_RAD = 0.14;
 const DECK_NAMES = ['Deck_01', 'Deck_02', 'Deck_03', 'Deck_04', 'Deck_05'] as const;
 const DECK_ARTICULATE_OFFSETS = [0.16, 0.08, 0.0, -0.08, -0.16] as const;
 const MOTE_COUNT = 240;
 
-const SLIT_DEEP_CYAN = new THREE.Color('#0E3A4D');
 const SLIT_CYAN = new THREE.Color('#1D8FBF');
 const SLIT_BRASS = new THREE.Color('#C69B6D');
 const CRYO_SLIT_BASE = new THREE.Color('#143B4D');
@@ -58,7 +58,6 @@ void main() {
   float w3 = sin((wp.x - wp.z) * 0.28 - uTime * 0.44);
   float wave = (w1 * 0.48 + w2 * 0.32 + w3 * 0.20) * 0.085;
 
-  // Radial wave-collapse shockwave expanding smoothly outward on COPY EMAIL / Core Click
   float shock = 0.0;
   if (uCollapseAge >= 0.0 && uCollapseAge < 2.2) {
     float radius = uCollapseAge * 14.5;
@@ -148,7 +147,7 @@ uniform float uPixelRatio;
 uniform float uHoverGain;
 uniform float uCollapseAge;
 
-attribute vec3 aOrbitMeta; // radius, speed, seed
+attribute vec3 aOrbitMeta;
 
 varying float vSeed;
 varying float vAlpha;
@@ -195,13 +194,6 @@ void main() {
 }
 `;
 
-interface PylonPairState {
-  leftGroup: THREE.Group;
-  rightGroup: THREE.Group;
-  slitMaterials: THREE.MeshStandardMaterial[];
-  baseZ: number;
-}
-
 interface CryoRigState {
   decks: (THREE.Object3D | null)[];
   deckBaseY: number[];
@@ -211,11 +203,11 @@ interface CryoRigState {
 }
 
 /**
- * Realm B — Quantum Dimension (`easedProgress >= 0.52`, zero GPU work while in Sanctuary Realm A):
+ * Realm B — Quantum Dimension (`easedProgress >= 0.50`, zero GPU work while in Sanctuary Realm A):
  * - Continuous Standing-Wave Interference Floor with radial wave-collapse shockwave
- * - Chamber 02: Wide Waveguide Corridor (`x = ±7.4`, 10 paired canted Blender pylons, grazing rim lights)
- * - Chamber 03 (`easedProgress >= 0.77` strictly gated): Photorealistic Cycles-baked 5-Deck Quantum
- *   Cryostat Monolith under calibrated 3-point Chiaroscuro studio lighting with CTA deck articulation
+ * - Chamber 02: 20 Waveguide Pylons collapsed into 3 InstancedMesh nodes (`x = ±8.2`, 3 draw calls total)
+ * - Chamber 03 (`easedProgress >= 0.79`): Photorealistic Cycles-baked 5-Deck Quantum
+ *   Cryostat Monolith under calibrated 3-point Chiaroscuro studio lighting with CTA articulation
  */
 export function QuantumRealm() {
   const { size, viewport } = useThree();
@@ -224,7 +216,10 @@ export function QuantumRealm() {
   const cryoGltf = useGLTF(CRYOSTAT_URL, true, false, extendMeshoptLoader);
 
   const realmRootRef = useRef<THREE.Group>(null);
-  const corridorRootRef = useRef<THREE.Group>(null);
+  const corridorInstancedRef = useRef<THREE.Group>(null);
+  const bodyInstRef = useRef<THREE.InstancedMesh>(null);
+  const brassInstRef = useRef<THREE.InstancedMesh>(null);
+  const slitInstRef = useRef<THREE.InstancedMesh>(null);
   const cryostatGroupRef = useRef<THREE.Group>(null);
   const cryoKeyLightRef = useRef<THREE.PointLight>(null);
   const corridorGrazingLeftRef = useRef<THREE.PointLight>(null);
@@ -232,10 +227,7 @@ export function QuantumRealm() {
   const corridorBounceRef = useRef<THREE.PointLight>(null);
 
   const floorMatRef = useRef<THREE.ShaderMaterial | null>(null);
-  const horizonMatRef = useRef<THREE.ShaderMaterial | null>(null);
   const motesMatRef = useRef<THREE.ShaderMaterial | null>(null);
-
-  const pylonPairsRef = useRef<PylonPairState[]>([]);
   const cryoRigRef = useRef<CryoRigState | null>(null);
 
   const elapsedRef = useRef(0);
@@ -245,9 +237,79 @@ export function QuantumRealm() {
   const pulseSpeedRef = useRef(1.0);
   const doorSlideRef = useRef(0);
   const scratchCorePosRef = useRef(new THREE.Vector3(2.15, 0.35, -34.0));
+  const scratchDummyRef = useRef(new THREE.Object3D());
+  const scratchPartMatrixRef = useRef(new THREE.Matrix4());
+  const scratchColorRef = useRef(new THREE.Color());
 
   const floorGeo = useMemo(() => new THREE.PlaneGeometry(80, 88, 64, 64), []);
   const horizonGeo = useMemo(() => new THREE.PlaneGeometry(46, 22), []);
+
+  // Extract untouched Meshopt-quantized geometries + local node Matrix4s (never mutate quantized vertex buffers!)
+  const instancedPylonData = useMemo(() => {
+    const src = pylonGltf.scene.clone(true);
+    src.updateMatrixWorld(true);
+
+    const extractPart = (partName: string, fallbackGeo: THREE.BufferGeometry) => {
+      const obj = src.getObjectByName(partName);
+      if (obj instanceof THREE.Mesh) {
+        const rawMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+        return {
+          geo: obj.geometry,
+          localMatrix: obj.matrixWorld.clone(),
+          mat: rawMat ? rawMat.clone() : new THREE.MeshStandardMaterial(),
+          ownsGeo: false,
+        };
+      }
+      return {
+        geo: fallbackGeo.clone(),
+        localMatrix: new THREE.Matrix4(),
+        mat: new THREE.MeshStandardMaterial(),
+        ownsGeo: true,
+      };
+    };
+
+    const bodyPart = extractPart('Pylon_Body', new THREE.BoxGeometry(0.9, 5.4, 1.3));
+    if (bodyPart.mat instanceof THREE.MeshStandardMaterial) {
+      bodyPart.mat.metalness = 0.62;
+      bodyPart.mat.roughness = 0.38;
+      bodyPart.mat.envMapIntensity = 1.0;
+      bodyPart.mat.emissive.set('#000000');
+      bodyPart.mat.emissiveIntensity = 0;
+    }
+
+    const brassPart = extractPart('Pylon_BrassTrim', new THREE.BoxGeometry(0.86, 0.1, 1.28));
+    if (brassPart.mat instanceof THREE.MeshStandardMaterial) {
+      brassPart.mat.metalness = 0.86;
+      brassPart.mat.roughness = 0.28;
+      brassPart.mat.envMapIntensity = 1.25;
+      brassPart.mat.emissive.set('#000000');
+      brassPart.mat.emissiveIntensity = 0;
+    }
+
+    const slitPart = extractPart('Pylon_WaveguideSlit', new THREE.BoxGeometry(0.05, 4.7, 0.08));
+    if (slitPart.mat) {
+      slitPart.mat.dispose();
+    }
+    const slitMat = new THREE.MeshBasicMaterial({
+      color: '#FFFFFF',
+      toneMapped: true,
+    });
+
+    return {
+      bodyGeo: bodyPart.geo,
+      bodyLocalMatrix: bodyPart.localMatrix,
+      bodyOwnsGeo: bodyPart.ownsGeo,
+      bodyMat: bodyPart.mat,
+      brassGeo: brassPart.geo,
+      brassLocalMatrix: brassPart.localMatrix,
+      brassOwnsGeo: brassPart.ownsGeo,
+      brassMat: brassPart.mat,
+      slitGeo: slitPart.geo,
+      slitLocalMatrix: slitPart.localMatrix,
+      slitOwnsGeo: slitPart.ownsGeo,
+      slitMat,
+    };
+  }, [pylonGltf.scene]);
 
   const motesGeo = useMemo(() => {
     const positions = new Float32Array(MOTE_COUNT * 3);
@@ -322,70 +384,50 @@ export function QuantumRealm() {
 
   useEffect(() => {
     floorMatRef.current = materials.floorMat;
-    horizonMatRef.current = materials.horizonMat;
     motesMatRef.current = materials.motesMat;
 
-    const corridorRoot = corridorRootRef.current;
-    const createdPairs: PylonPairState[] = [];
-    const disposablePylonMats: THREE.Material[] = [];
+    // Seed initial transforms & colors across all 20 instanced pylon slots cleanly
+    const dummy = scratchDummyRef.current;
+    const initCol = scratchColorRef.current.copy(SLIT_CYAN).multiplyScalar(0.95);
+    const bodyInst = bodyInstRef.current;
+    const brassInst = brassInstRef.current;
+    const slitInst = slitInstRef.current;
 
-    if (corridorRoot) {
-      corridorRoot.clear();
-      for (const zStation of PYLON_Z_STATIONS) {
-        const leftGroup = new THREE.Group();
-        leftGroup.position.set(-PYLON_HALF_WIDTH, -2.4, zStation);
-        leftGroup.rotation.y = -PYLON_CANT_RAD;
+    if (bodyInst && brassInst && slitInst) {
+      const partMat = scratchPartMatrixRef.current;
+      for (let i = 0; i < PYLON_Z_STATIONS.length; i++) {
+        const z = PYLON_Z_STATIONS[i];
 
-        const rightGroup = new THREE.Group();
-        rightGroup.position.set(PYLON_HALF_WIDTH, -2.4, zStation);
-        rightGroup.rotation.y = Math.PI + PYLON_CANT_RAD;
+        dummy.position.set(-PYLON_HALF_WIDTH, -2.4, z);
+        dummy.rotation.set(0, -PYLON_CANT_RAD, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        partMat.multiplyMatrices(dummy.matrix, instancedPylonData.bodyLocalMatrix);
+        bodyInst.setMatrixAt(i * 2, partMat);
+        partMat.multiplyMatrices(dummy.matrix, instancedPylonData.brassLocalMatrix);
+        brassInst.setMatrixAt(i * 2, partMat);
+        partMat.multiplyMatrices(dummy.matrix, instancedPylonData.slitLocalMatrix);
+        slitInst.setMatrixAt(i * 2, partMat);
+        slitInst.setColorAt(i * 2, initCol);
 
-        const slitMaterials: THREE.MeshStandardMaterial[] = [];
-
-        for (const host of [leftGroup, rightGroup]) {
-          const clone = pylonGltf.scene.clone(true);
-          clone.traverse((obj) => {
-            if (obj instanceof THREE.Mesh) {
-              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-              const clonedMats = mats.map((m) => {
-                const c = m.clone();
-                disposablePylonMats.push(c);
-                if (c instanceof THREE.MeshStandardMaterial) {
-                  if (c.name.includes('Waveguide') || obj.name.includes('WaveguideSlit')) {
-                    c.color.copy(SLIT_DEEP_CYAN);
-                    c.emissive.copy(SLIT_CYAN);
-                    c.emissiveIntensity = 0.75;
-                    slitMaterials.push(c);
-                  } else if (c.name.includes('Brass') || obj.name.includes('BrassTrim')) {
-                    c.metalness = 0.86;
-                    c.roughness = 0.28;
-                    c.envMapIntensity = 1.25;
-                    c.emissive.set('#000000');
-                    c.emissiveIntensity = 0;
-                  } else {
-                    // S6_QuantumCobalt: preserve baked AO/Normal/Roughness WebP maps cleanly
-                    c.metalness = 0.62;
-                    c.roughness = 0.38;
-                    c.envMapIntensity = 1.0;
-                    c.emissive.set('#000000');
-                    c.emissiveIntensity = 0;
-                  }
-                }
-                return c;
-              });
-              obj.material = Array.isArray(obj.material) ? clonedMats : clonedMats[0];
-            }
-          });
-          host.add(clone);
-        }
-
-        corridorRoot.add(leftGroup, rightGroup);
-        createdPairs.push({ leftGroup, rightGroup, slitMaterials, baseZ: zStation });
+        dummy.position.set(PYLON_HALF_WIDTH, -2.4, z);
+        dummy.rotation.set(0, Math.PI + PYLON_CANT_RAD, 0);
+        dummy.updateMatrix();
+        partMat.multiplyMatrices(dummy.matrix, instancedPylonData.bodyLocalMatrix);
+        bodyInst.setMatrixAt(i * 2 + 1, partMat);
+        partMat.multiplyMatrices(dummy.matrix, instancedPylonData.brassLocalMatrix);
+        brassInst.setMatrixAt(i * 2 + 1, partMat);
+        partMat.multiplyMatrices(dummy.matrix, instancedPylonData.slitLocalMatrix);
+        slitInst.setMatrixAt(i * 2 + 1, partMat);
+        slitInst.setColorAt(i * 2 + 1, initCol);
       }
+      bodyInst.instanceMatrix.needsUpdate = true;
+      brassInst.instanceMatrix.needsUpdate = true;
+      slitInst.instanceMatrix.needsUpdate = true;
+      if (slitInst.instanceColor) slitInst.instanceColor.needsUpdate = true;
     }
-    pylonPairsRef.current = createdPairs;
 
-    // Calibrate Cycles-baked Cryostat PBR materials with zero cyan shroud wash
+    // Calibrate Cycles-baked Cryostat PBR materials cleanly
     const disposableCryoMats: THREE.Material[] = [];
     const deckSlitMaterials: THREE.MeshStandardMaterial[] = [];
     cryoScene.traverse((obj) => {
@@ -407,7 +449,6 @@ export function QuantumRealm() {
               c.emissiveIntensity = 0;
               c.envMapIntensity = 1.25;
             } else {
-              // S6_CryoCobalt: preserve Cycles-baked textures with zero additive emissive wash
               c.metalness = 0.65;
               c.roughness = 0.34;
               c.emissive.set('#000000');
@@ -438,29 +479,24 @@ export function QuantumRealm() {
       materials.floorMat.dispose();
       materials.horizonMat.dispose();
       materials.motesMat.dispose();
-      for (const m of disposablePylonMats) m.dispose();
+      if (instancedPylonData.bodyOwnsGeo) instancedPylonData.bodyGeo.dispose();
+      instancedPylonData.bodyMat.dispose();
+      if (instancedPylonData.brassOwnsGeo) instancedPylonData.brassGeo.dispose();
+      instancedPylonData.brassMat.dispose();
+      if (instancedPylonData.slitOwnsGeo) instancedPylonData.slitGeo.dispose();
+      instancedPylonData.slitMat.dispose();
       for (const m of disposableCryoMats) m.dispose();
-      corridorRoot?.clear();
-      pylonPairsRef.current = [];
       cryoRigRef.current = null;
     };
-  }, [
-    cryoScene,
-    floorGeo,
-    horizonGeo,
-    materials,
-    motesGeo,
-    pylonGltf.scene,
-  ]);
+  }, [cryoScene, floorGeo, horizonGeo, instancedPylonData, materials, motesGeo]);
 
   useFrame((state, delta) => {
     const eased = sanctuaryStore.easedProgress;
 
-    // Gate Realm B visibility strictly so it draws zero GPU work while in Realm A
     if (realmRootRef.current) {
-      realmRootRef.current.visible = eased >= 0.49;
+      realmRootRef.current.visible = eased >= 0.48;
     }
-    if (eased < 0.49) return;
+    if (eased < 0.48) return;
 
     const dt = Math.min(delta, 0.05);
     const reduced = reducedMotionRef.current;
@@ -468,7 +504,6 @@ export function QuantumRealm() {
       elapsedRef.current += dt;
     }
 
-    // Track COPY EMAIL / Core Click collapse event
     if (sanctuaryStore.quantumCollapseTime !== lastCollapseTokenRef.current) {
       lastCollapseTokenRef.current = sanctuaryStore.quantumCollapseTime;
       collapseStartShaderTimeRef.current = elapsedRef.current;
@@ -478,11 +513,11 @@ export function QuantumRealm() {
         ? elapsedRef.current - collapseStartShaderTimeRef.current
         : -10;
 
-    // Responsive Cryostat positioning & strict Act 03 visibility gating (eased >= 0.77)
+    // Responsive Cryostat positioning & strict Act 03 gating (eased >= 0.79)
     const desktopWeight = smoothstep(768, 1024, size.width);
     const corePos = scratchCorePosRef.current;
-    const cryostatVisible = eased >= 0.77;
-    const cryostatEntryOffset = (1 - smoothstep(0.77, 0.85, eased)) * 1.8;
+    const cryostatVisible = eased >= 0.79;
+    const cryostatEntryOffset = (1 - smoothstep(0.79, 0.86, eased)) * 1.8;
 
     corePos.set(
       THREE.MathUtils.lerp(0.0, 2.15, desktopWeight),
@@ -495,7 +530,6 @@ export function QuantumRealm() {
       cryostatGroupRef.current.scale.setScalar(THREE.MathUtils.lerp(0.88, 1.28, desktopWeight));
     }
 
-    // Update standing-wave floor & horizon backlight depth
     const fMat = floorMatRef.current;
     if (fMat) {
       fMat.uniforms.uTime.value = elapsedRef.current;
@@ -503,7 +537,7 @@ export function QuantumRealm() {
       fMat.uniforms.uCoreXZ.value.set(corePos.x, corePos.z);
     }
 
-    // Camera-tracking Chiaroscuro grazing corridor lights (smoothly bow out as Act 03 enters)
+    // Camera-tracking Chiaroscuro Corridor Grazing Rig
     const camZ = state.camera.position.z;
     const corridorFade = 1 - smoothstep(0.76, 0.84, eased);
     if (corridorGrazingLeftRef.current) {
@@ -519,46 +553,85 @@ export function QuantumRealm() {
       corridorBounceRef.current.intensity = 5.5 * corridorFade;
     }
 
-    // Chamber 02 Pylon Pulse Choreography & Beat 02-B Parting Sanctuary Doors
-    const capHovered = sanctuaryStore.hoveredCapabilityIndex !== null;
-    pulseSpeedRef.current = THREE.MathUtils.damp(
-      pulseSpeedRef.current,
-      capHovered ? 2.8 : 1.0,
-      5.0,
-      dt,
-    );
-    const targetDoorSlide = smoothstep(0.67, 0.77, eased);
-    doorSlideRef.current = THREE.MathUtils.damp(
-      doorSlideRef.current,
-      targetDoorSlide,
-      reduced ? 24 : 5.5,
-      dt,
-    );
+    // Instanced Pylon Matrix & Pulse Updates (strictly when inside 0.50..0.88 corridor band)
+    const corridorActive = eased >= 0.50 && eased <= 0.88;
+    if (corridorInstancedRef.current) {
+      corridorInstancedRef.current.visible = eased <= 0.88;
+    }
 
-    const pairs = pylonPairsRef.current;
-    for (let i = 0; i < pairs.length; i++) {
-      const pair = pairs[i];
-      const slideOut = i >= 8 ? doorSlideRef.current * 1.8 : 0;
-      pair.leftGroup.position.x = -PYLON_HALF_WIDTH - slideOut;
-      pair.rightGroup.position.x = PYLON_HALF_WIDTH + slideOut;
+    if (corridorActive) {
+      const capHovered = sanctuaryStore.hoveredCapabilityIndex !== null;
+      pulseSpeedRef.current = THREE.MathUtils.damp(
+        pulseSpeedRef.current,
+        capHovered ? 2.8 : 1.0,
+        5.0,
+        dt,
+      );
+      const targetDoorSlide = smoothstep(0.67, 0.79, eased);
+      doorSlideRef.current = THREE.MathUtils.damp(
+        doorSlideRef.current,
+        targetDoorSlide,
+        reduced ? 24 : 6.0,
+        dt,
+      );
 
-      const phaseWave =
-        0.5 +
-        0.5 *
-          Math.sin(elapsedRef.current * 2.1 * pulseSpeedRef.current - i * 0.72);
-      const slitIntensity = capHovered ? 1.05 + phaseWave * 0.80 : 0.65 + phaseWave * 0.70;
+      const bodyInst = bodyInstRef.current;
+      const brassInst = brassInstRef.current;
+      const slitInst = slitInstRef.current;
 
-      for (const slitMat of pair.slitMaterials) {
-        Reflect.set(slitMat, 'emissiveIntensity', slitIntensity);
-        if (capHovered) {
-          slitMat.emissive.copy(SLIT_CYAN).lerp(SLIT_BRASS, phaseWave * 0.58);
-        } else {
-          slitMat.emissive.copy(SLIT_CYAN);
+      if (bodyInst && brassInst && slitInst) {
+        const dummy = scratchDummyRef.current;
+        const partMat = scratchPartMatrixRef.current;
+        const col = scratchColorRef.current;
+
+        for (let i = 0; i < PYLON_Z_STATIONS.length; i++) {
+          const z = PYLON_Z_STATIONS[i];
+          const slideOut = i >= 8 ? doorSlideRef.current * 1.8 : 0;
+
+          const phaseWave =
+            0.5 +
+            0.5 *
+              Math.sin(elapsedRef.current * 2.1 * pulseSpeedRef.current - i * 0.72);
+          const intensity = capHovered ? 1.05 + phaseWave * 0.8 : 0.72 + phaseWave * 0.65;
+
+          col.copy(SLIT_CYAN);
+          if (capHovered) {
+            col.lerp(SLIT_BRASS, phaseWave * 0.62);
+          }
+          col.multiplyScalar(intensity);
+
+          // Left pylon
+          dummy.position.set(-PYLON_HALF_WIDTH - slideOut, -2.4, z);
+          dummy.rotation.set(0, -PYLON_CANT_RAD, 0);
+          dummy.updateMatrix();
+          partMat.multiplyMatrices(dummy.matrix, instancedPylonData.bodyLocalMatrix);
+          bodyInst.setMatrixAt(i * 2, partMat);
+          partMat.multiplyMatrices(dummy.matrix, instancedPylonData.brassLocalMatrix);
+          brassInst.setMatrixAt(i * 2, partMat);
+          partMat.multiplyMatrices(dummy.matrix, instancedPylonData.slitLocalMatrix);
+          slitInst.setMatrixAt(i * 2, partMat);
+          slitInst.setColorAt(i * 2, col);
+
+          // Right pylon
+          dummy.position.set(PYLON_HALF_WIDTH + slideOut, -2.4, z);
+          dummy.rotation.set(0, Math.PI + PYLON_CANT_RAD, 0);
+          dummy.updateMatrix();
+          partMat.multiplyMatrices(dummy.matrix, instancedPylonData.bodyLocalMatrix);
+          bodyInst.setMatrixAt(i * 2 + 1, partMat);
+          partMat.multiplyMatrices(dummy.matrix, instancedPylonData.brassLocalMatrix);
+          brassInst.setMatrixAt(i * 2 + 1, partMat);
+          partMat.multiplyMatrices(dummy.matrix, instancedPylonData.slitLocalMatrix);
+          slitInst.setMatrixAt(i * 2 + 1, partMat);
+          slitInst.setColorAt(i * 2 + 1, col);
         }
+
+        bodyInst.instanceMatrix.needsUpdate = true;
+        brassInst.instanceMatrix.needsUpdate = true;
+        slitInst.instanceMatrix.needsUpdate = true;
+        if (slitInst.instanceColor) slitInst.instanceColor.needsUpdate = true;
       }
     }
 
-    // Skip Cryostat rig animation when hidden behind Chamber 02
     if (!cryostatVisible) return;
 
     // Chamber 03 Cryostat Articulation & Kinetic Motion
@@ -606,7 +679,6 @@ export function QuantumRealm() {
       }
     }
 
-    // Subtle pointer lean on Cryostat ensemble
     if (cryostatGroupRef.current && !reduced) {
       const targetTiltX = THREE.MathUtils.clamp(sanctuaryStore.pointer.y * -0.05, -0.06, 0.06);
       const targetTiltY = THREE.MathUtils.clamp(sanctuaryStore.pointer.x * 0.08, -0.09, 0.09);
@@ -627,7 +699,7 @@ export function QuantumRealm() {
     const mMat = motesMatRef.current;
     if (mMat) {
       mMat.uniforms.uTime.value = elapsedRef.current;
-      mMat.uniforms.uPixelRatio.value = Math.min(viewport.dpr || 1, 1.5);
+      mMat.uniforms.uPixelRatio.value = Math.min(viewport.dpr || 1, 1.45);
       mMat.uniforms.uHoverGain.value = articulate;
       mMat.uniforms.uCollapseAge.value = collapseAge;
     }
@@ -680,10 +752,29 @@ export function QuantumRealm() {
         decay={1.8}
       />
 
-      {/* Chamber 02: 10 Pairs (20 Blender Waveguide Pylons) */}
-      <group ref={corridorRootRef} name="quantum-waveguide-corridor" />
+      {/* Chamber 02: 20 Waveguide Pylons collapsed into 3 InstancedMesh nodes (3 draw calls total) */}
+      <group ref={corridorInstancedRef} name="quantum-waveguide-corridor">
+        <instancedMesh
+          ref={bodyInstRef}
+          name="pylons-body-instanced"
+          args={[instancedPylonData.bodyGeo, instancedPylonData.bodyMat, PYLON_INSTANCE_COUNT]}
+          frustumCulled={false}
+        />
+        <instancedMesh
+          ref={brassInstRef}
+          name="pylons-brass-instanced"
+          args={[instancedPylonData.brassGeo, instancedPylonData.brassMat, PYLON_INSTANCE_COUNT]}
+          frustumCulled={false}
+        />
+        <instancedMesh
+          ref={slitInstRef}
+          name="pylons-slits-instanced"
+          args={[instancedPylonData.slitGeo, instancedPylonData.slitMat, PYLON_INSTANCE_COUNT]}
+          frustumCulled={false}
+        />
+      </group>
 
-      {/* Chamber 03: Blender 5-Deck Quantum Cryostat Monolith (strictly visible eased >= 0.77) */}
+      {/* Chamber 03: Blender 5-Deck Quantum Cryostat Monolith (strictly visible eased >= 0.79) */}
       <group
         ref={cryostatGroupRef}
         position={[2.15, 0.35, -34.0]}
