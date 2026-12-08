@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
+import { SanctuaryFallback } from '../components/SanctuaryFallback';
 import { DEVICE_TIER } from '../lib/deviceTier';
 import { sanctuaryStore } from '../lib/sanctuaryStore';
 import { CameraRail } from './CameraRail';
@@ -16,7 +17,7 @@ interface ErrorBoundaryState {
   hasError: boolean;
 }
 
-class CanvasErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+class WebGLErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = { hasError: false };
 
   static getDerivedStateFromError(): ErrorBoundaryState {
@@ -24,7 +25,7 @@ class CanvasErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySta
   }
 
   componentDidCatch(_error: Error, _info: ErrorInfo): void {
-    // Graceful fallback rendered below; avoid noisy crashes on unsupported GPUs
+    // Graceful architectural 2D fallback rendered below; avoid noisy crashes on unsupported GPUs
   }
 
   render() {
@@ -39,26 +40,23 @@ function canCreateWebGLContext(): boolean {
   if (typeof document === 'undefined') return false;
   try {
     const canvas = document.createElement('canvas');
+    const contextAttrs: WebGLContextAttributes = {
+      powerPreference: DEVICE_TIER.isTouch ? 'default' : 'high-performance',
+      failIfMajorPerformanceCaveat: false,
+    };
     const gl =
-      canvas.getContext('webgl2', { powerPreference: 'high-performance' }) ??
-      canvas.getContext('webgl', { powerPreference: 'high-performance' });
-    return Boolean(gl && !gl.isContextLost());
+      canvas.getContext('webgl2', contextAttrs) ??
+      canvas.getContext('webgl', contextAttrs);
+    const available = Boolean(gl && !gl.isContextLost());
+    try {
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      // Ignore browsers where lose_context extension is disabled
+    }
+    return available;
   } catch {
     return false;
   }
-}
-
-function SanctuaryStaticFallback() {
-  return (
-    <div
-      aria-hidden="true"
-      className="fixed inset-0 z-0 pointer-events-none"
-      style={{
-        background:
-          'radial-gradient(ellipse 80% 60% at 50% 32%, #16201B 0%, #111714 55%, #101312 100%)',
-      }}
-    />
-  );
 }
 
 /**
@@ -68,6 +66,8 @@ function SanctuaryStaticFallback() {
 export function SanctuaryCanvas() {
   const [webglSupported] = useState<boolean>(() => canCreateWebGLContext());
   const [contextLost, setContextLost] = useState(false);
+  const [forceFallback, setForceFallback] = useState(false);
+  const [canvasKey, setCanvasKey] = useState(0);
   const [maxDpr] = useState<number>(() => DEVICE_TIER.maxDpr);
   const [dpr, setDpr] = useState<number>(maxDpr);
   const breachVeilRef = useRef<HTMLDivElement>(null);
@@ -94,8 +94,8 @@ export function SanctuaryCanvas() {
     };
   }, []);
 
-  if (!webglSupported || contextLost) {
-    return <SanctuaryStaticFallback />;
+  if (!webglSupported || forceFallback) {
+    return <SanctuaryFallback />;
   }
 
   return (
@@ -103,14 +103,19 @@ export function SanctuaryCanvas() {
       className="fixed inset-0 z-0 pointer-events-auto sanctuary-viewport-lock"
       style={{ width: '100vw', height: '100vh', touchAction: 'pan-y' }}
     >
-      <CanvasErrorBoundary fallback={<SanctuaryStaticFallback />}>
+      <WebGLErrorBoundary fallback={<SanctuaryFallback />}>
         <Canvas
+          key={canvasKey}
           shadows={false}
           dpr={dpr}
           camera={{ position: [0, 1.35, 14.5], fov: 42, near: 0.1, far: 140 }}
           gl={{
-            antialias: true,
-            powerPreference: 'high-performance',
+            antialias: !DEVICE_TIER.isConstrainedGPU,
+            alpha: false,
+            depth: true,
+            stencil: false,
+            powerPreference: DEVICE_TIER.isTouch ? 'default' : 'high-performance',
+            failIfMajorPerformanceCaveat: false,
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.08,
           }}
@@ -138,7 +143,37 @@ export function SanctuaryCanvas() {
             <PostFX maxDpr={maxDpr} onDprChange={setDpr} />
           </Suspense>
         </Canvas>
-      </CanvasErrorBoundary>
+      </WebGLErrorBoundary>
+
+      {contextLost && (
+        <div
+          role="status"
+          className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-[#0C100F]/95 px-6 text-center"
+        >
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-[var(--signal-brass)]">
+            WebGL Context Paused
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setContextLost(false);
+                setCanvasKey((k) => k + 1);
+              }}
+              className="border border-[var(--signal-brass)] bg-[#111714] px-4 py-2 font-mono text-xs uppercase tracking-[0.18em] text-[#EAE6DF] transition-colors hover:bg-[var(--signal-brass)] hover:text-[#0C100F]"
+            >
+              RENDERING ENGINE PAUSED · TAP TO RESTORE
+            </button>
+            <button
+              type="button"
+              onClick={() => setForceFallback(true)}
+              className="border border-[var(--hairline)] px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-[var(--ink-muted)] transition-colors hover:border-[var(--signal-brass)] hover:text-[#EAE6DF]"
+            >
+              OPEN 2D ARCHIVE
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Zero-GPU edge vignette */}
       <div

@@ -1,7 +1,7 @@
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { DEVICE_TIER, getDeviceTier } from './deviceTier';
+import { DEVICE_TIER, getDeviceTier, safeMatchMedia } from './deviceTier';
 import { evaluateDwellCurve } from './dwellCurve';
 import {
   registerLenis,
@@ -61,11 +61,15 @@ export function scrollToProgress(targetProgress: number, duration = 1.15): void 
 
   const reduced =
     DEVICE_TIER.reducedMotion ||
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.scrollTo({
-    top: targetY,
-    behavior: reduced ? 'auto' : 'smooth',
-  });
+    safeMatchMedia('(prefers-reduced-motion: reduce)');
+  try {
+    window.scrollTo({
+      top: targetY,
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+  } catch {
+    window.scrollTo(0, targetY);
+  }
 }
 
 /**
@@ -83,10 +87,18 @@ export function initSanctuaryScroll(spacerEl: HTMLElement | null): () => void {
   activeSpacerEl = spacerEl;
 
   // Enforce deterministic Refresh-to-Threshold reset on every load/reload
-  if ('scrollRestoration' in window.history) {
-    window.history.scrollRestoration = 'manual';
+  try {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+  } catch {
+    // Ignore read-only history restrictions in strict browser sandboxes
   }
-  window.scrollTo(0, 0);
+  try {
+    window.scrollTo(0, 0);
+  } catch {
+    // No-op if initial scroll is blocked
+  }
 
   sanctuaryStore.rawProgress = 0;
   sanctuaryStore.easedProgress = 0;
@@ -101,7 +113,7 @@ export function initSanctuaryScroll(spacerEl: HTMLElement | null): () => void {
 
   const tier = getDeviceTier();
   const prefersReducedMotion =
-    tier.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    tier.reducedMotion || safeMatchMedia('(prefers-reduced-motion: reduce)');
 
   // Zero-friction native scroll path for touch / coarse-pointer devices & reduced motion
   if (tier.isTouch || prefersReducedMotion) {

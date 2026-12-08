@@ -44,7 +44,7 @@ const float TAU = 6.28318530718;
 
 float lightPool(vec2 pos, vec2 center, float radius, float softness) {
   float d = length(pos - center);
-  return exp(-pow(d / radius, softness));
+  return exp(-pow(max(d / max(radius, 0.0001), 0.0001), softness));
 }
 
 float ringLine(float r, float targetRadius, float halfWidth, float aa) {
@@ -111,7 +111,7 @@ void main() {
   // Warm brass alignment beam from Rotunda center (0, 0, -15.5) -> active front cradle (0, 0, -11.9)
   float beamSpan = smoothstep(-15.75, -15.25, xz.y) * (1.0 - smoothstep(-11.85, -11.15, xz.y));
   float beamCore = (1.0 - smoothstep(0.010, 0.010 + aa, abs(xz.x))) * beamSpan;
-  float beamHalo = exp(-pow(abs(xz.x) / 0.34, 1.85)) * beamSpan;
+  float beamHalo = exp(-pow(max(abs(xz.x) / 0.34, 0.0001), 1.85)) * beamSpan;
   float beamTravel = 0.78 + 0.22 * sin((xz.y + 15.5) * 2.6 - uTime * 1.4);
   float beamFrontFocus = smoothstep(-15.5, -11.9, xz.y);
 
@@ -128,7 +128,7 @@ void main() {
 
   // Subtle honed-stone grazing sheen from camera view vector
   vec3 viewDir = normalize(cameraPosition - vWorldPos);
-  float grazing = pow(1.0 - clamp(viewDir.y, 0.0, 1.0), 2.2);
+  float grazing = pow(max(1.0 - clamp(viewDir.y, 0.0, 1.0), 0.0001), 2.2);
   float honedSheen = mix(0.85, 1.28, fineGrain * 0.6 + macroGrain * 0.4) * (0.25 + 0.75 * grazing);
 
   vec3 litFloor = stoneColor;
@@ -139,7 +139,7 @@ void main() {
   litFloor += uEmberPoolColor * (thresholdEmber * 0.13) * honedSheen;
 
   // Exponential distance fog matching sanctuary fogExp2 (#111714) -> void (#101312)
-  float expFog = 1.0 - exp(-pow(camDist * uFogDensity, 2.0));
+  float expFog = 1.0 - exp(-pow(max(camDist * uFogDensity, 0.0001), 2.0));
   vec3 fogged = mix(litFloor, uMistColor, clamp(expFog * 0.92, 0.0, 1.0));
 
   // Smooth boundary dissolve before Horizon opens (z = -28) and along flanks (|x| -> 22)

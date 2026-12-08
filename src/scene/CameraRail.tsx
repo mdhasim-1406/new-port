@@ -268,12 +268,25 @@ export function CameraRail() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const syncMotion = () => {
-      prefersReducedMotionRef.current = mq.matches;
-    };
-    syncMotion();
-    mq.addEventListener('change', syncMotion);
+    let cleanMedia: (() => void) | undefined;
+    try {
+      if (typeof window.matchMedia === 'function') {
+        const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const syncMotion = () => {
+          prefersReducedMotionRef.current = Boolean(mq?.matches);
+        };
+        syncMotion();
+        if (typeof mq.addEventListener === 'function') {
+          mq.addEventListener('change', syncMotion);
+          cleanMedia = () => mq.removeEventListener('change', syncMotion);
+        } else {
+          mq.addListener?.(syncMotion);
+          cleanMedia = () => mq.removeListener?.(syncMotion);
+        }
+      }
+    } catch {
+      prefersReducedMotionRef.current = false;
+    }
 
     const onPointerMove = (e: PointerEvent) => {
       if (window.innerWidth <= 0 || window.innerHeight <= 0) return;
@@ -283,7 +296,7 @@ export function CameraRail() {
     window.addEventListener('pointermove', onPointerMove, { passive: true });
 
     return () => {
-      mq.removeEventListener('change', syncMotion);
+      cleanMedia?.();
       window.removeEventListener('pointermove', onPointerMove);
     };
   }, []);

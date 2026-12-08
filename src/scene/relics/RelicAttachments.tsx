@@ -49,7 +49,7 @@ const FRESNEL_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     float ndotv = clamp(abs(dot(normalize(vNormalView), normalize(vViewDir))), 0.0, 1.0);
-    float fresnel = pow(1.0 - ndotv, 2.8);
+    float fresnel = pow(max(1.0 - ndotv, 0.0001), 2.8);
     float pulse = 0.92 + 0.08 * sin(uTime * 1.6);
     float alpha = clamp((fresnel * 0.78 + 0.06) * uIntensity * pulse, 0.0, 0.92);
     vec3 col = uColor * (0.85 + fresnel * 0.75) * uIntensity;

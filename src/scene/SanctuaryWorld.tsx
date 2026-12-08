@@ -1,15 +1,19 @@
-import { useLayoutEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { DEVICE_TIER, scheduleIdleTask } from '../lib/deviceTier';
 import { sanctuaryStore } from '../lib/sanctuaryStore';
 import { ArenaParticles } from './ArenaParticles';
 import { HonedFloor } from './HonedFloor';
 import { ParallaxPilasters } from './ParallaxPilasters';
-import { QuantumRealm } from './QuantumRealm';
 import { RelicRotunda } from './RelicRotunda';
 import { SanctuaryLights } from './SanctuaryLights';
 import { ThresholdArch } from './ThresholdArch';
 import { VolumetricShafts } from './VolumetricShafts';
+
+const LazyQuantumRealm = lazy(() =>
+  import('./QuantumRealm').then((mod) => ({ default: mod.QuantumRealm })),
+);
 
 const WARMUP_OBJECT_NAMES = [
   'quantum-realm',
@@ -18,18 +22,32 @@ const WARMUP_OBJECT_NAMES = [
 ] as const;
 
 /**
- * Composes Realm A (Obsidian & Pine sanctuary) and Realm B (Quantum Field + Cryostat),
- * pre-compiling all WebGL shader programs once before first paint so crossing t = 0.50
- * and revealing the Cryostat at t = 0.79 triggers zero shader-compilation hitching.
+ * Composes Realm A (Obsidian & Pine sanctuary) and Realm B (Quantum Field + Cryostat).
+ * Desktop pre-compiles both realms before first paint; mobile/constrained GPUs defer
+ * QuantumRealm chunk mounting and heavy compilation until idle or approach to avoid OOM/context loss.
  */
 export function SanctuaryWorld() {
   const { gl, scene, camera } = useThree();
   const realmARef = useRef<THREE.Group>(null);
   const realmBRef = useRef<THREE.Group>(null);
   const warmedRef = useRef(false);
+  const quantumTriggeredRef = useRef(!DEVICE_TIER.isConstrainedGPU);
+  const [mountQuantumRealm, setMountQuantumRealm] = useState(!DEVICE_TIER.isConstrainedGPU);
+
+  useEffect(() => {
+    if (mountQuantumRealm) return;
+    return scheduleIdleTask(
+      () => {
+        quantumTriggeredRef.current = true;
+        setMountQuantumRealm(true);
+      },
+      1200,
+      800,
+    );
+  }, [mountQuantumRealm]);
 
   useLayoutEffect(() => {
-    if (warmedRef.current) return;
+    if (warmedRef.current || DEVICE_TIER.isConstrainedGPU) return;
     warmedRef.current = true;
 
     const realmA = realmARef.current;
@@ -57,6 +75,11 @@ export function SanctuaryWorld() {
   }, [gl, scene, camera]);
 
   useFrame(() => {
+    if (!quantumTriggeredRef.current && sanctuaryStore.rawProgress > 0.12) {
+      quantumTriggeredRef.current = true;
+      setMountQuantumRealm(true);
+    }
+
     const showRealmA =
       sanctuaryStore.visualProgress < 0.50 || sanctuaryStore.inspectedProjectId !== null;
     if (realmARef.current) {
@@ -79,7 +102,11 @@ export function SanctuaryWorld() {
         <ArenaParticles />
       </group>
       <group ref={realmBRef} name="realm-quantum" visible={false}>
-        <QuantumRealm />
+        {mountQuantumRealm && (
+          <Suspense fallback={null}>
+            <LazyQuantumRealm />
+          </Suspense>
+        )}
       </group>
     </group>
   );

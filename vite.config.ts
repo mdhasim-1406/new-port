@@ -6,6 +6,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
+    target: ['es2020', 'chrome107', 'firefox104', 'safari15.4', 'ios15.4'],
     chunkSizeWarningLimit: 800,
     rolldownOptions: {
       output: {

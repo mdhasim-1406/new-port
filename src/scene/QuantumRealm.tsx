@@ -68,7 +68,7 @@ void main() {
   float shock = 0.0;
   if (uCollapseAge >= 0.0 && uCollapseAge < 2.2) {
     float radius = uCollapseAge * 14.5;
-    float band = exp(-pow((dCore - radius) / 1.45, 2.0));
+    float band = exp(-pow(max(abs(dCore - radius) / 1.45, 0.0001), 2.0));
     float env = smoothstep(0.0, 0.08, uCollapseAge) * (1.0 - smoothstep(0.85, 2.0, uCollapseAge));
     shock = band * env;
   }
@@ -105,12 +105,12 @@ void main() {
 
   float radialRings = 1.0 - smoothstep(0.0, 0.045, abs(fract(dCore * 0.34) - 0.5));
   float nodeGlow = smoothstep(0.26, 1.0, vCrest) * 0.50;
-  float walkwayMask = exp(-pow(vWorldXZ.x * 0.16, 2.0));
+  float walkwayMask = exp(-pow(max(abs(vWorldXZ.x) * 0.16, 0.0001), 2.0));
 
   // Flanking colonnade floor reflection pools under x = ±8.2 + Cryostat gallery floor pool
-  float pylonLanePool = exp(-pow((abs(vWorldXZ.x) - uPylonHalfWidth) * 0.36, 2.0)) *
+  float pylonLanePool = exp(-pow(max(abs(abs(vWorldXZ.x) - uPylonHalfWidth) * 0.36, 0.0001), 2.0)) *
     smoothstep(10.0, -4.0, vWorldXZ.y) * smoothstep(-35.0, -22.0, vWorldXZ.y);
-  float cryoGalleryPool = exp(-pow(dCore * 0.26, 2.0));
+  float cryoGalleryPool = exp(-pow(max(dCore * 0.26, 0.0001), 2.0));
 
   vec3 col = uVoid;
   col = mix(col, uTealNode, clamp(grid + radialRings * 0.44 + nodeGlow * 0.58, 0.0, 0.90));
@@ -119,7 +119,7 @@ void main() {
   col += uBrass * (nodeGlow * 0.26 + radialRings * 0.10) * (0.35 + 0.65 * walkwayMask);
   col += (uCyan * 0.65 + uBrass * 0.55) * vShock * 0.92;
 
-  float distFade = exp(-pow(vCamDist * 0.022, 2.0));
+  float distFade = exp(-pow(max(vCamDist * 0.022, 0.0001), 2.0));
   col = mix(uVoid, col, distFade);
 
   float edgeMask = 1.0 - smoothstep(28.0, 42.0, length(vec2(vWorldXZ.x * 0.86, (vWorldXZ.y + 18.0) * 0.52)));
@@ -148,7 +148,8 @@ void main() {
   float radial = exp(-dot(centered, centered) * 1.9);
   float edgeX = smoothstep(0.0, 0.24, vUv.x) * (1.0 - smoothstep(0.76, 1.0, vUv.x));
   float edgeY = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.68, 1.0, vUv.y));
-  float warmCore = exp(-pow((vUv.y - 0.30) * 4.8, 2.0)) * exp(-pow((vUv.x - 0.5) * 2.6, 2.0));
+  float warmCore = exp(-pow(max(abs(vUv.y - 0.30) * 4.8, 0.0001), 2.0)) *
+    exp(-pow(max(abs(vUv.x - 0.5) * 2.6, 0.0001), 2.0));
 
   vec3 col = mix(uSlateCyan, uWarmHaze, warmCore * 0.42);
   float alpha = radial * edgeX * edgeY * uPeakAlpha;
@@ -184,7 +185,7 @@ varying vec2 vUv;
 
 void main() {
   float ndotv = abs(dot(normalize(vNormal), normalize(vViewDir)));
-  float fresnel = pow(ndotv, 2.4);
+  float fresnel = pow(max(ndotv, 0.0001), 2.4);
 
   float bottomFade = smoothstep(0.0, 0.32, vUv.y);
   float topFade = 1.0 - smoothstep(0.66, 1.0, vUv.y);

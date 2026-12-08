@@ -40,14 +40,14 @@ export function CopyEmailButton({ email, variant = 'default', className = '' }: 
 
   const handleCopy = async () => {
     let ok = false;
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      try {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(email);
         ok = true;
-      } catch {
+      } else {
         ok = fallbackCopyText(email);
       }
-    } else {
+    } catch {
       ok = fallbackCopyText(email);
     }
 

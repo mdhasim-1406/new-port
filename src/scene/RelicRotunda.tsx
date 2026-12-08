@@ -379,14 +379,27 @@ export function RelicRotunda() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const syncMotion = () => {
-      prefersReducedMotionRef.current = mq.matches;
-    };
-    syncMotion();
-    mq.addEventListener('change', syncMotion);
+    let cleanMedia: (() => void) | undefined;
+    try {
+      if (typeof window.matchMedia === 'function') {
+        const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const syncMotion = () => {
+          prefersReducedMotionRef.current = Boolean(mq?.matches);
+        };
+        syncMotion();
+        if (typeof mq.addEventListener === 'function') {
+          mq.addEventListener('change', syncMotion);
+          cleanMedia = () => mq.removeEventListener('change', syncMotion);
+        } else {
+          mq.addListener?.(syncMotion);
+          cleanMedia = () => mq.removeListener?.(syncMotion);
+        }
+      }
+    } catch {
+      prefersReducedMotionRef.current = false;
+    }
     return () => {
-      mq.removeEventListener('change', syncMotion);
+      cleanMedia?.();
       if (typeof document !== 'undefined') {
         document.body.style.cursor = '';
       }

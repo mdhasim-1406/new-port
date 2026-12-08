@@ -44,7 +44,7 @@ varying vec3 vWorldPos;
 void main() {
   // Smooth view-angle Fresnel edge falloff — eliminates all hard cone silhouettes
   float ndotv = abs(dot(normalize(vNormal), normalize(vViewDir)));
-  float fresnel = pow(ndotv, 2.2);
+  float fresnel = pow(max(ndotv, 0.0001), 2.2);
 
   // Smooth vertical gradient fade at both apex and floor contact
   float bottomFade = smoothstep(0.0, 0.30, vUv.y);

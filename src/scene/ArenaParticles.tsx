@@ -104,7 +104,7 @@ void main() {
   float nearFade = smoothstep(0.55, 1.85, camDist);
 
   vAlpha = lifeFade * nearFade;
-  vFogFactor = exp(-pow(camDist * 0.036, 2.0));
+  vFogFactor = exp(-pow(max(camDist * 0.036, 0.0001), 2.0));
 
   gl_PointSize = clamp(baseSize * (uPixelRatio * 46.0 / max(-mvPosition.z, 0.8)), 1.5, 13.5);
   gl_Position = projectionMatrix * mvPosition;
@@ -174,15 +174,15 @@ void main() {
 
   // Longitudinal warp filaments spiraling down the tunnel interior
   float warpPhase = vUv.y * 5.0 - uTravelPhase * 0.45;
-  float filA = pow(0.5 + 0.5 * sin(theta * 18.0 + warpPhase), 6.0);
-  float filB = pow(0.5 + 0.5 * sin(theta * 34.0 - vUv.y * 8.0 + uTravelPhase * 0.3), 8.0);
-  float filC = pow(0.5 + 0.5 * cos(theta * 9.0 + sin(vUv.y * 3.14159) * 2.5 - uTime * 1.4), 4.0);
+  float filA = pow(max(0.5 + 0.5 * sin(theta * 18.0 + warpPhase), 0.0001), 6.0);
+  float filB = pow(max(0.5 + 0.5 * sin(theta * 34.0 - vUv.y * 8.0 + uTravelPhase * 0.3), 0.0001), 8.0);
+  float filC = pow(max(0.5 + 0.5 * cos(theta * 9.0 + sin(vUv.y * 3.14159) * 2.5 - uTime * 1.4), 0.0001), 4.0);
   float filaments = filA * 0.65 + filB * 0.55 + filC * 0.25;
 
   // Quantized ring-wave ripples racing radially toward the viewer
   float ringScroll = vUv.y * 14.0 - uTravelPhase * 2.2;
   float qStep = floor(fract(ringScroll * 0.25) * 4.0) / 4.0;
-  float ringWave = pow(0.5 + 0.5 * sin(ringScroll * TAU), 4.0);
+  float ringWave = pow(max(0.5 + 0.5 * sin(ringScroll * TAU), 0.0001), 4.0);
   float pulseRing = smoothstep(0.58, 0.96, 0.5 + 0.5 * cos(ringScroll * 0.5 * TAU));
   float rings = ringWave * (0.45 + 0.55 * qStep) + pulseRing * 0.35;
 

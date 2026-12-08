@@ -136,19 +136,30 @@ function RotundaPlaqueChamber({
 }) {
   const project = PROJECTS[activeProjectIndex] ?? PROJECTS[0];
   const hideHint = isRotundaHovered || hasInteractedWithRotunda;
-  const [isCoarseOrNarrow, setIsCoarseOrNarrow] = useState<boolean>(() =>
-    typeof window !== 'undefined'
-      ? window.matchMedia('(pointer: coarse), (max-width: 767px)').matches
-      : false,
-  );
+  const [isCoarseOrNarrow, setIsCoarseOrNarrow] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    try {
+      return Boolean(window.matchMedia('(pointer: coarse), (max-width: 767px)')?.matches);
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const mq = window.matchMedia('(pointer: coarse), (max-width: 767px)');
-    const sync = () => setIsCoarseOrNarrow(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    try {
+      const mq = window.matchMedia('(pointer: coarse), (max-width: 767px)');
+      const sync = () => setIsCoarseOrNarrow(Boolean(mq?.matches));
+      sync();
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', sync);
+        return () => mq.removeEventListener('change', sync);
+      }
+      mq.addListener?.(sync);
+      return () => mq.removeListener?.(sync);
+    } catch {
+      return undefined;
+    }
   }, []);
 
   return (
