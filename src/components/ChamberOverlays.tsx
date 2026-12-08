@@ -81,7 +81,7 @@ function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: bool
       animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
       exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
-      className="pointer-events-none relative flex h-[100svh] w-full items-center justify-center px-[var(--gutter)] pt-14 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:pt-0 md:pb-0"
+      className="pointer-events-none relative flex h-[100svh] w-full items-center justify-center px-3 pt-12 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-[var(--gutter)] md:pt-0 md:pb-0"
     >
       <div
         ref={heroBlockRef}
@@ -303,7 +303,7 @@ function QuantumFieldChamber({
       animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
       exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
-      className="pointer-events-none relative flex h-[100svh] w-full items-center justify-center px-[var(--gutter)] pt-14 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:pt-0 md:pb-0"
+      className="pointer-events-none relative flex h-[100svh] w-full items-center justify-center px-3 pt-12 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-[var(--gutter)] md:pt-0 md:pb-0"
     >
       <QuantumAIConsole
         quantumBeat={quantumBeat}
