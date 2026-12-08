@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
 import { sanctuaryStore } from '../lib/sanctuaryStore';
@@ -10,9 +10,12 @@ const BG_SANCTUARY = new THREE.Color('#0C100F');
 const FOG_SANCTUARY = new THREE.Color('#111815');
 const FOG_DENSITY_SANCTUARY = 0.038;
 
-const BG_QUANTUM = new THREE.Color('#070B0E');
-const FOG_QUANTUM = new THREE.Color('#0B1218');
-const FOG_DENSITY_QUANTUM = 0.022;
+const BG_QUANTUM = new THREE.Color('#080D12');
+const FOG_QUANTUM = new THREE.Color('#0B131B');
+const FOG_DENSITY_QUANTUM = 0.02;
+
+const ENV_INTENSITY_REALM_A = 0.85;
+const ENV_INTENSITY_REALM_B = 1.45;
 
 const RELIC_ACCENT_COLORS: Record<ProjectIndex, THREE.Color> = {
   0: new THREE.Color('#38BDF8'), // AirCast: Atmospheric Cyan
@@ -22,12 +25,13 @@ const RELIC_ACCENT_COLORS: Record<ProjectIndex, THREE.Color> = {
 };
 
 /**
- * Dual-Realm Atmosphere & Isolated Lighting:
- * - Realm A lights live strictly inside `realmALightsRef` (`visible = !isQuantum`)
- * - Realm B ambient/hemisphere lights live inside `realmBLightsRef` (`visible = isQuantum`)
- *   so Three.js never evaluates unused shadowless lights across inactive realms.
+ * Dual-Realm Atmosphere, Broad Studio Softbox IBL & Isolated Architectural Rigs:
+ * - Realm A (`easedProgress < 0.50`): Obsidian & Pine sanctuary (`environmentIntensity = 0.85`)
+ * - Realm B (`easedProgress >= 0.50`): Abyssal Cobalt-Slate (`environmentIntensity = 1.45`) with
+ *   Chiaroscuro hemisphere bounce + split warm tungsten key & cool cobalt-cyan rim directional lights
  */
 export function SanctuaryLights() {
+  const scene = useThree((s) => s.scene);
   const reducedMotionRef = useReducedMotionRef();
   const bgColorRef = useRef<THREE.Color | null>(null);
   const fogRef = useRef<THREE.FogExp2 | null>(null);
@@ -35,14 +39,16 @@ export function SanctuaryLights() {
   const realmBLightsRef = useRef<THREE.Group>(null);
   const rimLightRef = useRef<THREE.SpotLight | null>(null);
   const floorPoolLightRef = useRef<THREE.SpotLight | null>(null);
-  const prevQuantumRef = useRef(false);
+  const prevQuantumRef = useRef<boolean | null>(null);
 
   const thresholdTarget = useMemo(() => new THREE.Object3D(), []);
   const frontRelicTarget = useMemo(() => new THREE.Object3D(), []);
   const floorPoolTarget = useMemo(() => new THREE.Object3D(), []);
 
   useFrame((_state, delta) => {
-    const isQuantum = sanctuaryStore.activeRealm === 'quantum';
+    const isQuantum =
+      sanctuaryStore.inspectedProjectId === null &&
+      (sanctuaryStore.activeRealm === 'quantum' || sanctuaryStore.easedProgress >= 0.5);
 
     if (realmALightsRef.current) {
       realmALightsRef.current.visible = !isQuantum;
@@ -51,16 +57,23 @@ export function SanctuaryLights() {
       realmBLightsRef.current.visible = isQuantum;
     }
 
-    if (bgColorRef.current && fogRef.current && isQuantum !== prevQuantumRef.current) {
+    if (isQuantum !== prevQuantumRef.current) {
       prevQuantumRef.current = isQuantum;
-      if (isQuantum) {
-        bgColorRef.current.copy(BG_QUANTUM);
-        fogRef.current.color.copy(FOG_QUANTUM);
-        fogRef.current.density = FOG_DENSITY_QUANTUM;
-      } else {
-        bgColorRef.current.copy(BG_SANCTUARY);
-        fogRef.current.color.copy(FOG_SANCTUARY);
-        fogRef.current.density = FOG_DENSITY_SANCTUARY;
+      Reflect.set(
+        scene,
+        'environmentIntensity',
+        isQuantum ? ENV_INTENSITY_REALM_B : ENV_INTENSITY_REALM_A,
+      );
+      if (bgColorRef.current && fogRef.current) {
+        if (isQuantum) {
+          bgColorRef.current.copy(BG_QUANTUM);
+          fogRef.current.color.copy(FOG_QUANTUM);
+          fogRef.current.density = FOG_DENSITY_QUANTUM;
+        } else {
+          bgColorRef.current.copy(BG_SANCTUARY);
+          fogRef.current.color.copy(FOG_SANCTUARY);
+          fogRef.current.density = FOG_DENSITY_SANCTUARY;
+        }
       }
     }
 
@@ -85,6 +98,7 @@ export function SanctuaryLights() {
       <fogExp2 ref={fogRef} attach="fog" args={['#111815', FOG_DENSITY_SANCTUARY]} />
 
       <Environment frames={1} resolution={256}>
+        {/* Realm A architectural gallery ceiling & warm tungsten side softboxes */}
         <Lightformer
           form="rect"
           intensity={1.65}
@@ -116,6 +130,40 @@ export function SanctuaryLights() {
           position={[-6, 4.5, -24]}
           rotation={[0.25, Math.PI / 4, 0]}
           scale={[18, 2.0, 1]}
+        />
+
+        {/* Broad Studio Gradient Softboxes sculpting metallic cobalt chamfers & brass waveguides */}
+        <Lightformer
+          form="rect"
+          intensity={2.4}
+          color="#6E9FBC"
+          position={[0, 10, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+          scale={[22, 16, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={3.0}
+          color="#F3CE9F"
+          position={[-10, 4, 8]}
+          rotation={[0, Math.PI / 3, 0]}
+          scale={[8, 16, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={3.2}
+          color="#52C7FA"
+          position={[10, 3, -8]}
+          rotation={[0, -Math.PI * 0.72, 0]}
+          scale={[6, 18, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={1.4}
+          color="#2B495C"
+          position={[0, -8, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={[20, 20, 1]}
         />
       </Environment>
 
@@ -177,10 +225,12 @@ export function SanctuaryLights() {
         <pointLight position={[0, 1.85, -15.5]} color="#C69B6D" intensity={4.2} distance={9.5} decay={2} />
       </group>
 
-      {/* Strictly isolated Realm B atmospheric ambient fill (visible = false in Realm A) */}
+      {/* Strictly isolated Realm B global Chiaroscuro lighting rig (visible = false in Realm A) */}
       <group ref={realmBLightsRef} name="realm-b-lights" visible={false}>
-        <ambientLight color="#0B141B" intensity={0.42} />
-        <hemisphereLight args={['#1F3646', '#070B0E', 0.45]} />
+        <ambientLight color="#10202B" intensity={0.48} />
+        <hemisphereLight args={['#5283A3', '#2F2318', 0.95]} />
+        <directionalLight position={[-14, 16, 14]} color="#F2CFA0" intensity={2.1} />
+        <directionalLight position={[16, 10, -18]} color="#4CBFF2" intensity={1.75} />
       </group>
     </group>
   );
