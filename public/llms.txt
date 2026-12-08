@@ -1,0 +1,26 @@
+# Mohamed Hasim
+
+> Mohamed Hasim H — AI & Full-Stack Systems Engineer based in Chennai, India (B.Tech Information Technology, Aalim Muhammed Salegh College of Engineering, Expected 2027, CGPA 8.21 / 10). Builds LLM agents, calibrated machine learning and forecasting models, production REST APIs, and interactive WebGL applications.
+
+## Quick Links
+
+- [Portfolio Website](https://md-hasim-here.me/): Live interactive 3D engineering portfolio ("The Basalt Archive & Quantum Realm")
+- [Full Engineering Dossier](https://md-hasim-here.me/llms-full.txt): Complete project architectures, measured outcomes, capabilities, toolbox, and engineering principles
+- [Résumé (PDF)](https://md-hasim-here.me/Mohamed_Hasim_Resume.pdf): Downloadable CV for Mohamed Hasim H
+- [GitHub Profile](https://github.com/mdhasim-1406): Open-source repositories and implementation code
+- [LinkedIn Profile](https://linkedin.com/in/mohamed-hasim014062005): Professional background and contact
+- Email: mailto:mohamedhasim220@gmail.com
+
+## Featured Projects
+
+- [AirCast](https://github.com/mdhasim-1406/aircast): Calibrated PM2.5 forecasting across five Indian cities using LightGBM quantile regression and conformal prediction intervals across 7,095 daily CAMS records, backed by MLflow, Pandera, GitHub Actions CI, and a live Streamlit demo (`https://aircast-bo3nb8aaby9zrygipewbrn.streamlit.app/`).
+- FraudShield AI: 1st Place out of 220 finalist teams (4,000+ participants) at the IBM Naan Mudhalvan Hackathon — hybrid FinBERT + FAISS RAG + DeepSeek V3.1 asynchronous FastAPI fraud triage service achieving ~92% top-k retrieval accuracy across 16,000 cases in < 2s latency for up to 50 concurrent transactions.
+- HelpDesk Pro: Solo 3-day Backend Engineering Internship build at Adroit Technologies — Node.js, Express, PostgreSQL, Prisma ORM ticketing API with 4-role RBAC, JWT refresh-token rotation, rate limiting, and 9 Jest/Supertest integration tests.
+- AEGIS: Active final-year research (2026–2027) building a reliability layer with deterministic context budgets, policy-gated tool execution, state retention, and failure-recovery evaluation harnesses for open-source small language models (`Ollama`, `Python`).
+
+## Core Capabilities
+
+- LLM retrieval & agents: Retrieval-augmented generation with FAISS, deterministic tool calling, multi-agent orchestration, and schema-validated structured outputs (`LangChain`, `Hugging Face`, `FAISS`, `OpenAI`, `Ollama`).
+- Machine learning & forecasting: Time-series forecasting with LightGBM, quantile regression, and conformal calibration backed by MLflow experiment tracking (`LightGBM`, `scikit-learn`, `PyTorch`, `Pandas`, `MLflow`).
+- Full-stack delivery: End-to-end relational schema design, RBAC authentication, automated integration testing, and containerized deployment (`FastAPI`, `Node.js`, `PostgreSQL`, `Prisma`, `Redis`, `React`, `Docker`).
+- Interactive 3D web systems: Scroll-choreographed WebGL scenes engineered with Blender 5.2, Meshopt compression, React Three Fiber, GSAP, Lenis, and reduced-motion accessibility.

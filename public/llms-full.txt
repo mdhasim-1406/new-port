@@ -1,0 +1,101 @@
+# Mohamed Hasim H — Full Engineering Dossier
+
+> AI engineer who ships the whole stack: LLM agents, retrieval and calibrated forecasting models, paired with the schemas, APIs, and interfaces that put them into production.
+
+## Profile & Credentials
+
+- **Full Name:** Mohamed Hasim H
+- **Role:** AI & Full-Stack Systems Engineer
+- **Location:** Chennai, India
+- **Experience:** Backend Engineering Intern, Adroit Technologies · 1st Place, IBM Naan Mudhalvan Hackathon (220 finalist teams from 4,000+ participants)
+- **Education:** B.Tech Information Technology, Aalim Muhammed Salegh College of Engineering · Expected 2027 · CGPA 8.21 / 10
+- **Availability:** Targeting AI Engineering & Full-Stack Software Engineering roles
+- **Portfolio URL:** https://md-hasim-here.me/
+- **Résumé PDF:** https://md-hasim-here.me/Mohamed_Hasim_Resume.pdf
+- **GitHub:** https://github.com/mdhasim-1406
+- **LinkedIn:** https://linkedin.com/in/mohamed-hasim014062005
+- **Email:** mohamedhasim220@gmail.com
+
+## Proof Metrics
+
+- **4,000+ participants:** Ranked 1st of 220 finalists at the IBM Naan Mudhalvan Hackathon (FraudShield AI).
+- **7,095 daily records:** Daily CAMS-derived atmospheric records modeled across 5 Indian cities (AirCast).
+- **92% retrieval accuracy:** Top-k RAG retrieval accuracy across 16,000 historical cases in < 2s latency (FraudShield AI).
+- **Live CI:** AirCast deployed on Streamlit Community Cloud with GitHub Actions & Pandera automated data checks.
+
+---
+
+## Featured Projects (Technical Deep Dive)
+
+### 01. AirCast — Calibrated PM2.5 forecasting across five Indian cities
+- **Summary:** Multi-city air quality forecasting pipeline with quantile prediction intervals and automated CI data checks, live on Streamlit Community Cloud.
+- **Problem Solved:** Point-estimate air quality models hide forecast uncertainty during sharp seasonal pollution spikes across heterogeneous Indian urban stations.
+- **Architecture:**
+  1. Ingested and validated 7,095 daily CAMS-derived atmospheric records across 5 Indian cities using chronological train/validation splits.
+  2. Benchmarked deterministic statistical baselines prior to training gradient-boosted LightGBM models.
+  3. Applied quantile regression paired with conformal calibration to produce calibrated prediction intervals.
+  4. Tracked experiments and versioned model artifacts with MLflow; automated Pandera data-quality checks via GitHub Actions.
+- **Measured Outcomes:** 7,095 daily records across 5 cities · Calibrated conformal prediction intervals · Live Streamlit deployment + CI pipeline.
+- **Stack:** LightGBM, scikit-learn, Pandas, MLflow, Pandera, FastAPI, Streamlit, GitHub Actions
+- **Links:** Live Demo (`https://aircast-bo3nb8aaby9zrygipewbrn.streamlit.app/`) · Source on GitHub (`https://github.com/mdhasim-1406/aircast`)
+
+### 02. FraudShield AI — 1st Place (220 finalists) · IBM Naan Mudhalvan Hackathon
+- **Summary:** Hybrid FinBERT + RAG fraud triage engine built in 24 hours, ranking first out of 220 finalist teams from more than 4,000 participants.
+- **Problem Solved:** Rule-only transaction filters miss nuanced narrative fraud signals, while ungrounded LLM checks hallucinate or exceed real-time latency budgets.
+- **Architecture:**
+  1. Led a five-member engineering team from architecture design to live working demo within a strict 24-hour hackathon window.
+  2. Combined FinBERT embeddings with FAISS retrieval over 16,000 historical fraud cases and DeepSeek V3.1 structured reasoning.
+  3. Built an asynchronous FastAPI service with strict Pydantic schema validation supporting up to 50 concurrent transactions.
+- **Measured Outcomes:** 1st place of 220 finalists (4,000+ participants) · ~92% top-k retrieval accuracy across 16K cases · < 2s response latency · 50 concurrent transactions.
+- **Stack:** FastAPI, FinBERT, DeepSeek V3.1, FAISS, Pydantic, Gradio
+- **Repository Status:** Private hackathon repository — architecture walkthrough available on request.
+
+### 03. HelpDesk Pro — Solo internship build · Adroit Technologies
+- **Summary:** Internal ticketing and support API owned end-to-end—from relational schema and 4-role RBAC to integration tests—delivered in three days.
+- **Problem Solved:** Internal support workflows needed strict role separation, token security, and abuse protection without sacrificing delivery speed.
+- **Architecture:**
+  1. Owned requirements scoping, stack selection, PostgreSQL relational schema design, and REST API contracts solo.
+  2. Implemented four-role RBAC, JWT refresh-token rotation, endpoint rate limiting, and schema-level input sanitization.
+  3. Authored a 9-test automated Jest and Supertest integration suite covering auth flows, role permissions, and payload validation, plus handover docs.
+- **Measured Outcomes:** Delivered solo end-to-end in 3 days · 4-role RBAC + JWT refresh-token rotation · 9 Jest & Supertest auth/permission integration tests.
+- **Stack:** Node.js, Express, PostgreSQL, Prisma ORM, JWT, Jest, Supertest
+- **Repository Status:** Private internship repository — architecture walkthrough available on request.
+
+### 04. AEGIS — Reliability layer for open-source agent harnesses
+- **Summary:** Active final-year research: architecture and evaluation harness underway for reliable tool execution on small language models.
+- **Problem Solved:** Small language models frequently drift on multi-step tool calls when context budgets tighten or intermediate tool responses fail.
+- **Architecture:**
+  1. Designing deterministic context-budget managers, explicit tool-execution policy gates, and structured state retention.
+  2. Building failure-recovery loops and reproducible evaluation harnesses tailored to constrained-context open-weights models.
+- **Measured Outcomes:** Active final-year research (2026–2027) · Policy-gated tool execution & state retention · Evaluation harness & failure-mode taxonomy underway.
+- **Stack:** Python, LLM Agents, Ollama, Evaluation Harnesses
+- **Repository Status:** Active research repository — technical note available on request.
+
+---
+
+## Core Capability Pillars
+
+1. **LLM retrieval & agents:** Retrieval-augmented generation with FAISS, deterministic tool calling, multi-agent orchestration, and schema-validated structured outputs. (`LangChain`, `Hugging Face`, `FAISS`, `OpenAI`, `Ollama`)
+2. **Machine learning & forecasting:** Time-series forecasting with LightGBM, quantile regression, and conformal calibration, backed by MLflow experiment tracking. (`LightGBM`, `scikit-learn`, `PyTorch`, `Pandas`, `MLflow`)
+3. **Full-stack delivery:** End-to-end ownership from relational schema design and RBAC authentication to automated integration tests and containerized deployment. (`FastAPI`, `Node.js`, `PostgreSQL`, `Prisma`, `Redis`, `React`, `Docker`)
+4. **Interactive 3D web systems:** Scroll-choreographed WebGL scenes engineered with Blender 5.2, Meshopt compression, React Three Fiber, and reduced-motion discipline. (`Three.js`, `React Three Fiber`, `GSAP`, `Lenis`, `Blender`)
+
+---
+
+## Technical Toolbox
+
+- **Machine Learning:** scikit-learn, LightGBM, PyTorch, Pandas, MLflow, Pandera, Conformal calibration, Time-series forecasting
+- **LLMs & Agents:** LangChain, Hugging Face Transformers, OpenAI, Ollama, FAISS / RAG, Tool calling, Multi-agent orchestration, Structured outputs
+- **Languages & Web:** Python, TypeScript, JavaScript, SQL, FastAPI, Node.js, Express, Django, React, REST APIs
+- **Data & Architecture:** PostgreSQL, Prisma ORM, SQLAlchemy, Redis, Relational schema design, API architecture
+- **Delivery:** Git & GitHub, Linux, Docker, GitHub Actions, Streamlit, Pytest, Jest, Supertest, JWT, RBAC
+
+---
+
+## Engineering Principles
+
+1. **Scope failure modes & latency budgets first:** Define hard constraints, edge-case failure paths, and p95 latency targets before choosing models or frameworks.
+2. **Benchmark a simple deterministic baseline before reaching for an LLM:** Establish a measurable heuristic or classical baseline so every added model layer proves real lift.
+3. **Schema-first API & data contracts:** Strict typing end-to-end across SQL schemas, Pydantic/TypeScript validators, and structured model outputs.
+4. **Automated evaluations, calibration & integration tests:** Verify retrieval accuracy, conformal intervals, RBAC boundaries, and regressions automatically.
+5. **Observable, CI-gated deployment:** Ship behind automated data-quality checks, clear handover docs, and reproducible build pipelines.
