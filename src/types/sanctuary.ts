@@ -5,6 +5,7 @@ export type ChamberIndex = 0 | 1 | 2 | 3;
 export type ProjectIndex = 0 | 1 | 2 | 3;
 export type FinaleShapeIndex = 0 | 1 | 2;
 export type RealmId = 'sanctuary' | 'quantum';
+export type QuantumBeatId = 'capabilities' | 'principles';
 export type ContactActionId = 'email' | 'github' | 'linkedin' | 'resume' | 'return';
 
 export interface ChamberBand {
@@ -27,6 +28,8 @@ export interface SanctuaryStoreState {
   breachFlash: number;
   activeRealm: RealmId;
   activeChamber: ChamberIndex;
+  quantumBeat: QuantumBeatId;
+  hoveredCapabilityIndex: number | null;
   activeProjectIndex: ProjectIndex;
   rotundaAngle: number;
   rotundaAngularVelocity: number;

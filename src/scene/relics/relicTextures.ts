@@ -760,22 +760,22 @@ function createFraudShieldFingerprintTexture(): THREE.CanvasTexture {
   const cx = 256;
   const cy = 262;
 
-  // Soft crimson core halo
-  const halo = ctx.createRadialGradient(cx, cy, 12, cx, cy, 210);
-  halo.addColorStop(0, 'rgba(225, 29, 72, 0.36)');
-  halo.addColorStop(0.65, 'rgba(225, 29, 72, 0.14)');
+  // Soft luminous crimson core halo
+  const halo = ctx.createRadialGradient(cx, cy, 14, cx, cy, 224);
+  halo.addColorStop(0, 'rgba(225, 29, 72, 0.48)');
+  halo.addColorStop(0.58, 'rgba(225, 29, 72, 0.22)');
   halo.addColorStop(1, 'rgba(225, 29, 72, 0)');
   ctx.fillStyle = halo;
   ctx.fillRect(0, 0, 512, 512);
 
   // Outer precision biometric reticle
   ctx.save();
-  ctx.strokeStyle = 'rgba(251, 113, 133, 0.72)';
-  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = 'rgba(255, 92, 119, 0.82)';
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
   ctx.arc(cx, cy - 6, 206, 0, Math.PI * 2);
   ctx.stroke();
-  drawCornerBrackets(ctx, 56, 50, 400, 412, 24, 'rgba(251, 113, 133, 0.9)', 2.6);
+  drawCornerBrackets(ctx, 56, 50, 400, 412, 26, 'rgba(253, 164, 175, 0.96)', 3.0);
   ctx.restore();
 
   // Concentric whorl/loop biometric arcs rendered via parametric polylines
@@ -835,8 +835,9 @@ function createFraudShieldFingerprintTexture(): THREE.CanvasTexture {
     }
   };
 
-  drawRidgeSet('rgba(225, 29, 72, 0.38)', 11);
-  drawRidgeSet('#FB7185', 4.6);
+  drawRidgeSet('rgba(225, 29, 72, 0.5)', 12);
+  drawRidgeSet('#FF5C77', 5.0);
+  drawRidgeSet('rgba(253, 164, 175, 0.72)', 2.0);
   ctx.restore();
 
   return finalizeTexture(canvas);

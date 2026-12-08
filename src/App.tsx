@@ -37,7 +37,7 @@ export function App() {
       <div
         ref={spacerRef}
         aria-hidden="true"
-        className="pointer-events-none relative z-0 h-[600vh] w-full select-none"
+        className="pointer-events-none relative z-0 h-[720vh] w-full select-none"
       />
     </div>
   );

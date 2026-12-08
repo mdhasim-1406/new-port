@@ -5,22 +5,29 @@
 
 :root,
 :root[data-theme='sanctuary'] {
-  /* Ground & Deep Mist (60%) */
-  --bg-void: #101312;
-  --bg-pine-mist: #16201B;
+  /* Realm A Ground & Deep Mist (60%) */
+  --bg-void: #0C100F;
+  --bg-pine-mist: #111815;
 
-  /* 3D Sculpted Stone Range (30%) */
-  --stone-shadow: #232926;
-  --stone-mid: #3A423E;
+  /* 3D Sculpted Hardware Range (30%) */
+  --stone-shadow: #1E2623;
+  --stone-mid: #343E3A;
 
-  /* Typography & Hairlines (9%) */
+  /* Typography & Hairlines */
   --ink-primary: #EAE6DF;
   --ink-muted: #919993;
   --hairline: rgba(234, 230, 223, 0.14);
 
-  /* Focal Signal & Core Metal (1%) */
-  --signal-ember: #B54636;
+  /* Focal Signal (3%) & Core Structural Metal (7%) */
+  --signal-ember: #C84B31;
   --signal-brass: #C69B6D;
+
+  /* Realm B Quantum Dimension Tokens */
+  --quantum-void: #070B0E;
+  --quantum-fog: #0B1218;
+  --quantum-stone: #18232B;
+  --quantum-mid: #2B3B46;
+  --quantum-cyan: #38BDF8;
 
   /* Aliases preserving ProjectDrawer & CopyEmailButton without rewrites */
   --bg-canvas: var(--bg-void);

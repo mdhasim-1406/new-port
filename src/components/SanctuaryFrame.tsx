@@ -90,7 +90,11 @@ export function SanctuaryFrame() {
             <span
               aria-hidden="true"
               className={`h-1.5 w-1.5 shrink-0 ${
-                activeChamber === 1 ? 'bg-[var(--signal-ember)]' : 'bg-[var(--signal-brass)]'
+                activeChamber === 1
+                  ? 'bg-[var(--signal-ember)]'
+                  : activeChamber >= 2
+                    ? 'bg-[var(--quantum-cyan)]'
+                    : 'bg-[var(--signal-brass)]'
               }`}
             />
             <span>{chamberCoordinate}</span>

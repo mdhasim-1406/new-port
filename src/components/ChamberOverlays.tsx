@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { CAPABILITIES, PROCESS_PRINCIPLES, PROFILE, PROJECTS } from '../data/portfolio';
 import {
-  cycleFinaleShape,
+  CAPABILITIES,
+  PROCESS_PRINCIPLES,
+  PROFILE,
+  PROJECTS,
+  TOOLBOX_ROWS,
+} from '../data/portfolio';
+import {
   flyToChamber,
   focusRotundaIndex,
   openProjectByIndex,
   sanctuaryStore,
+  setHoveredCapabilityIndex,
   setHoveredContactAction,
   stepRotunda,
   subscribeActiveChamber,
@@ -17,7 +23,7 @@ import {
   subscribeRotundaInteracted,
   triggerQuantumCollapse,
 } from '../lib/sanctuaryStore';
-import type { ChamberIndex, ProjectId, ProjectIndex } from '../types/sanctuary';
+import type { ChamberIndex, ProjectId, ProjectIndex, QuantumBeatId } from '../types/sanctuary';
 import { CopyEmailButton } from './CopyEmailButton';
 
 const CHAMBER_TRANSITION = {
@@ -27,10 +33,12 @@ const CHAMBER_TRANSITION = {
 
 function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: boolean }) {
   const cueRef = useRef<HTMLDivElement>(null);
+  const pointerCueRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     let rafId = 0;
     let hidden = sanctuaryStore.rawProgress > 0.05;
+    let pointerMoved = false;
 
     const syncCueVisibility = () => {
       const nextHidden = sanctuaryStore.rawProgress > 0.05;
@@ -39,7 +47,17 @@ function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: bool
         cueRef.current.style.opacity = nextHidden ? '0' : '1';
         cueRef.current.style.pointerEvents = nextHidden ? 'none' : 'auto';
       }
+      if (pointerCueRef.current && (pointerMoved || nextHidden)) {
+        pointerCueRef.current.style.opacity = '0';
+      }
       rafId = window.requestAnimationFrame(syncCueVisibility);
+    };
+
+    const onFirstPointerMove = () => {
+      pointerMoved = true;
+      if (pointerCueRef.current) {
+        pointerCueRef.current.style.opacity = '0';
+      }
     };
 
     if (cueRef.current) {
@@ -47,8 +65,12 @@ function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: bool
       cueRef.current.style.pointerEvents = hidden ? 'none' : 'auto';
     }
 
+    window.addEventListener('pointermove', onFirstPointerMove, { passive: true, once: true });
     rafId = window.requestAnimationFrame(syncCueVisibility);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', onFirstPointerMove);
+    };
   }, []);
 
   return (
@@ -61,7 +83,7 @@ function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: bool
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
       className="pointer-events-none relative flex h-full w-full items-center justify-center px-[var(--gutter)]"
     >
-      <div className="mx-auto max-w-[680px] text-center [text-shadow:0_2px_20px_rgba(16,19,18,0.88)]">
+      <div className="mx-auto max-w-[680px] bg-[radial-gradient(ellipse_68%_56%_at_50%_50%,rgba(12,16,15,0.68)_0%,rgba(12,16,15,0.28)_64%,rgba(12,16,15,0)_100%)] px-6 py-8 text-center [text-shadow:0_2px_24px_rgba(12,16,15,0.98)]">
         <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--signal-brass)] sm:text-[11px]">
           AI &amp; FULL-STACK SYSTEMS · CHENNAI
         </p>
@@ -72,8 +94,14 @@ function ThresholdChamber({ prefersReducedMotion }: { prefersReducedMotion: bool
 
       <div
         ref={cueRef}
-        className="fixed bottom-7 left-1/2 -translate-x-1/2 transition-opacity duration-300 sm:bottom-9"
+        className="fixed bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 transition-opacity duration-300 sm:bottom-9"
       >
+        <p
+          ref={pointerCueRef}
+          className="font-mono text-[9px] uppercase tracking-[0.2em] text-[var(--ink-muted)]/75 transition-opacity duration-500"
+        >
+          MOVE CURSOR TO ILLUMINATE
+        </p>
         <motion.button
           type="button"
           onClick={() => flyToChamber(1)}
@@ -253,7 +281,17 @@ function RotundaPlaqueChamber({
   );
 }
 
-function QuantumFieldChamber({ prefersReducedMotion }: { prefersReducedMotion: boolean }) {
+function QuantumFieldChamber({
+  quantumBeat,
+  prefersReducedMotion,
+}: {
+  quantumBeat: QuantumBeatId;
+  prefersReducedMotion: boolean;
+}) {
+  useEffect(() => {
+    return () => setHoveredCapabilityIndex(null);
+  }, []);
+
   return (
     <motion.section
       key="chamber-02"
@@ -262,62 +300,124 @@ function QuantumFieldChamber({ prefersReducedMotion }: { prefersReducedMotion: b
       animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
       exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
-      className="pointer-events-none relative h-full w-full"
+      className="pointer-events-none relative flex h-full w-full items-center justify-center px-[var(--gutter)]"
     >
-      {/* Positioned cleanly above the standing-wave horizon with gentle radial contrast mist */}
-      <div className="fixed inset-x-0 top-[9%] mx-auto w-full max-w-[820px] bg-[radial-gradient(ellipse_74%_70%_at_50%_48%,rgba(8,12,16,0.68)_0%,rgba(8,12,16,0.3)_64%,rgba(8,12,16,0)_100%)] px-[var(--gutter)] py-6 [text-shadow:0_2px_20px_rgba(8,12,16,0.95)] md:top-[12%]">
+      {/* Centered inside the unobstructed waveguide corridor lane between flanking Blender pylons */}
+      <div className="mx-auto w-full max-w-[740px] bg-[radial-gradient(ellipse_74%_70%_at_50%_50%,rgba(7,11,14,0.72)_0%,rgba(7,11,14,0.32)_66%,rgba(7,11,14,0)_100%)] px-4 py-6 [text-shadow:0_2px_20px_rgba(7,11,14,0.95)] sm:px-6">
         <div className="flex items-center justify-between border-b border-[var(--hairline)] pb-2.5">
           <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--signal-brass)] sm:text-[11px]">
-            02 / QUANTUM FIELD · CAPABILITIES &amp; DISCIPLINE
+            {quantumBeat === 'capabilities'
+              ? '02-A / QUANTUM FIELD · CAPABILITIES & STACK'
+              : '02-B / QUANTUM FIELD · 5 ENGINEERING PRINCIPLES'}
           </span>
-          <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--ink-primary)]/70 sm:inline">
-            PRODUCTION ARCHITECTURE
+          <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-[#38BDF8] sm:inline">
+            WAVEGUIDE CORRIDOR
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-8">
-          {/* Left: 4 Capability Pillars */}
-          <div>
-            <h2 className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--signal-ember)]">
-              CAPABILITIES
-            </h2>
-            <ul className="mt-2.5 divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
-              {CAPABILITIES.map((pillar) => (
-                <li key={pillar.index} className="py-2">
-                  <div className="flex items-baseline gap-2.5">
-                    <span className="font-mono text-[10px] text-[var(--signal-brass)]">
-                      {pillar.index}
-                    </span>
-                    <span className="text-[13px] font-medium tracking-[-0.01em] text-[var(--ink-primary)] sm:text-[14px]">
-                      {pillar.title}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 pl-6 font-mono text-[10px] leading-[1.45] text-[var(--ink-primary)]/75">
-                    {pillar.tools.slice(0, 4).join(' · ')}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <AnimatePresence mode="wait">
+          {quantumBeat === 'capabilities' ? (
+            <motion.div
+              key="beat-02-a"
+              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              transition={{ duration: prefersReducedMotion ? 0.1 : 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-4"
+            >
+              <ul className="pointer-events-auto divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
+                {CAPABILITIES.map((pillar, idx) => (
+                  <li
+                    key={pillar.index}
+                    onMouseEnter={() => setHoveredCapabilityIndex(idx)}
+                    onMouseLeave={() => setHoveredCapabilityIndex(null)}
+                    className="group py-2.5 transition-colors duration-200"
+                  >
+                    <div className="flex items-baseline justify-between gap-3">
+                      <div className="flex items-baseline gap-2.5">
+                        <span className="font-mono text-[10px] text-[var(--signal-brass)] transition-colors group-hover:text-[#38BDF8]">
+                          {pillar.index}
+                        </span>
+                        <span className="text-[14px] font-medium tracking-[-0.015em] text-[var(--ink-primary)] sm:text-[15px]">
+                          {pillar.title}
+                        </span>
+                      </div>
+                      <span className="hidden font-mono text-[10px] text-[#38BDF8]/80 sm:inline">
+                        {pillar.tools.slice(0, 4).join(' · ')}
+                      </span>
+                    </div>
+                    <p className="mt-1 pl-6 text-[12px] leading-[1.45] text-[var(--ink-muted)] sm:text-[12.5px]">
+                      {pillar.description}
+                    </p>
+                  </li>
+                ))}
+              </ul>
 
-          {/* Right: 5 Engineering Principles */}
-          <div>
-            <h2 className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--signal-ember)]">
-              5 ENGINEERING PRINCIPLES
-            </h2>
-            <ul className="mt-2.5 divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
-              {PROCESS_PRINCIPLES.map((principle) => (
-                <li key={principle.index} className="flex items-baseline gap-2.5 py-2">
-                  <span className="shrink-0 font-mono text-[10px] text-[var(--signal-brass)]">
-                    {principle.index}
-                  </span>
-                  <span className="text-[12px] leading-[1.4] text-[var(--ink-primary)]/95 sm:text-[13px]">
-                    {principle.title}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+              {/* Compact Toolbox Summary */}
+              <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 border-t border-[var(--hairline)] pt-3 sm:grid-cols-4">
+                {TOOLBOX_ROWS.slice(0, 4).map((row) => (
+                  <div key={row.category}>
+                    <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[var(--signal-brass)]">
+                      {row.category}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[10px] leading-[1.4] text-[var(--ink-primary)]/80">
+                      {row.items.slice(0, 3).join(' · ')}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="beat-02-b"
+              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              transition={{ duration: prefersReducedMotion ? 0.1 : 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-4"
+            >
+              <ul className="divide-y divide-[var(--hairline)] border-t border-[var(--hairline)]">
+                {PROCESS_PRINCIPLES.map((principle) => (
+                  <li key={principle.index} className="py-2.5 sm:py-3">
+                    <div className="flex items-baseline gap-3">
+                      <span className="shrink-0 font-mono text-[10px] text-[#38BDF8]">
+                        {principle.index}
+                      </span>
+                      <h2 className="text-[14px] font-medium tracking-[-0.015em] text-[var(--ink-primary)] sm:text-[15px]">
+                        {principle.title}
+                      </h2>
+                    </div>
+                    <p className="mt-1 pl-6 text-[12px] leading-[1.45] text-[var(--ink-muted)] sm:text-[12.5px]">
+                      {principle.detail}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Subtle 2-Beat Corridor Progress Footer */}
+        <div className="mt-4 flex items-center justify-between border-t border-[var(--hairline)] pt-2.5 font-mono text-[9px] uppercase tracking-[0.18em] sm:text-[10px]">
+          <span
+            className={
+              quantumBeat === 'capabilities'
+                ? 'text-[var(--signal-brass)]'
+                : 'text-[var(--ink-muted)]/60'
+            }
+          >
+            02-A CAPABILITIES
+          </span>
+          <span className="text-[var(--ink-muted)]/45">·</span>
+          <span
+            className={
+              quantumBeat === 'principles'
+                ? 'text-[#38BDF8]'
+                : 'text-[var(--ink-muted)]/60'
+            }
+          >
+            02-B PRINCIPLES
+          </span>
         </div>
       </div>
     </motion.section>
@@ -358,7 +458,7 @@ function ContactRealmChamber({ prefersReducedMotion }: { prefersReducedMotion: b
       transition={prefersReducedMotion ? { duration: 0.15 } : CHAMBER_TRANSITION}
       className="pointer-events-none relative flex h-full w-full flex-col justify-end px-[var(--gutter)] pb-14 md:justify-center md:pb-0"
     >
-      <div className="mx-auto flex w-full max-w-[520px] flex-col items-center bg-[radial-gradient(ellipse_68%_60%_at_50%_50%,rgba(8,12,16,0.72)_0%,rgba(8,12,16,0.3)_64%,rgba(8,12,16,0)_100%)] px-4 py-5 text-center [text-shadow:0_2px_20px_rgba(8,12,16,0.92)] md:mx-0 md:w-[46%] md:items-start md:px-0 md:py-8 md:text-left">
+      <div className="mx-auto flex w-full max-w-[500px] flex-col items-center bg-[radial-gradient(ellipse_68%_60%_at_50%_50%,rgba(7,11,14,0.72)_0%,rgba(7,11,14,0.3)_64%,rgba(7,11,14,0)_100%)] px-4 py-5 text-center [text-shadow:0_2px_20px_rgba(7,11,14,0.92)] md:mx-0 md:w-[48%] md:items-start md:px-0 md:py-8 md:text-left">
         <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--signal-brass)] sm:text-[11px]">
           03 / CONTACT REALM · {PROFILE.location.toUpperCase()}
         </p>
@@ -440,10 +540,10 @@ function ContactRealmChamber({ prefersReducedMotion }: { prefersReducedMotion: b
 
         <button
           type="button"
-          onClick={() => cycleFinaleShape()}
-          className="pointer-events-auto mt-3 cursor-pointer font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--ink-muted)]/80 transition-colors duration-200 hover:text-[var(--ink-primary)] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-brass)] sm:text-[10px]"
+          onClick={() => triggerQuantumCollapse()}
+          className="pointer-events-auto mt-3 cursor-pointer font-mono text-[9px] uppercase tracking-[0.13em] text-[var(--ink-muted)]/80 transition-colors duration-200 hover:text-[var(--ink-primary)] focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--signal-brass)] sm:text-[9.5px]"
         >
-          MOVE CURSOR TO DISTURB · CLICK TO COLLAPSE WAVE
+          HOVER ACTIONS TO ARTICULATE CRYOSTAT · CLICK CORE TO COLLAPSE WAVE
         </button>
       </div>
     </motion.section>
@@ -471,10 +571,13 @@ export function ChamberOverlays() {
     () => sanctuaryStore.isIndexOpen,
   );
   const [quantumFieldReady, setQuantumFieldReady] = useState<boolean>(
-    () => sanctuaryStore.easedProgress >= 0.64,
+    () => sanctuaryStore.easedProgress >= 0.54,
+  );
+  const [quantumBeat, setQuantumBeat] = useState<QuantumBeatId>(() =>
+    sanctuaryStore.easedProgress >= 0.67 ? 'principles' : 'capabilities',
   );
   const [transitionSilenced, setTransitionSilenced] = useState<boolean>(
-    () => sanctuaryStore.easedProgress > 0.52 && sanctuaryStore.easedProgress < 0.64,
+    () => sanctuaryStore.easedProgress > 0.46 && sanctuaryStore.easedProgress < 0.54,
   );
 
   useEffect(() => {
@@ -493,17 +596,21 @@ export function ChamberOverlays() {
     };
   }, []);
 
-  // Strict transition silence during the 0.52..0.64 Quantum Portal breach window
+  // Strict transition silence during the 0.46..0.54 Quantum Breach Event Horizon
+  // plus continuous Beat 02-A (0.54-0.67) <-> Beat 02-B (0.67-0.80) crossfade tracking
   useEffect(() => {
     let rafId = 0;
-    let lastReady = sanctuaryStore.easedProgress >= 0.64;
+    let lastReady = sanctuaryStore.easedProgress >= 0.54;
     let lastSilenced =
-      sanctuaryStore.easedProgress > 0.52 && sanctuaryStore.easedProgress < 0.64;
+      sanctuaryStore.easedProgress > 0.46 && sanctuaryStore.easedProgress < 0.54;
+    let lastBeat: QuantumBeatId =
+      sanctuaryStore.easedProgress >= 0.67 ? 'principles' : 'capabilities';
 
     const watchThreshold = () => {
       const p = sanctuaryStore.easedProgress;
-      const nextReady = p >= 0.64;
-      const nextSilenced = p > 0.52 && p < 0.64;
+      const nextReady = p >= 0.54;
+      const nextSilenced = p > 0.46 && p < 0.54;
+      const nextBeat: QuantumBeatId = p >= 0.67 ? 'principles' : 'capabilities';
       if (nextReady !== lastReady) {
         lastReady = nextReady;
         setQuantumFieldReady(nextReady);
@@ -511,6 +618,10 @@ export function ChamberOverlays() {
       if (nextSilenced !== lastSilenced) {
         lastSilenced = nextSilenced;
         setTransitionSilenced(nextSilenced);
+      }
+      if (nextBeat !== lastBeat) {
+        lastBeat = nextBeat;
+        setQuantumBeat(nextBeat);
       }
       rafId = window.requestAnimationFrame(watchThreshold);
     };
@@ -536,7 +647,10 @@ export function ChamberOverlays() {
           />
         )}
         {!isOverlayHidden && activeChamber === 2 && quantumFieldReady && (
-          <QuantumFieldChamber prefersReducedMotion={prefersReducedMotion} />
+          <QuantumFieldChamber
+            quantumBeat={quantumBeat}
+            prefersReducedMotion={prefersReducedMotion}
+          />
         )}
         {!isOverlayHidden && activeChamber === 3 && (
           <ContactRealmChamber prefersReducedMotion={prefersReducedMotion} />

@@ -82,7 +82,7 @@ void main() {
     baseSize = mix(1.15, 1.95, seed);
   }
 
-  // Quantum Breach warp: radially expand and streak particles past the lens from 0.52 -> 0.60
+  // Cohesive Z-axis quantum light-streak rush from 0.46 -> 0.52
   float dive = clamp(uDiveIntensity, 0.0, 1.0);
   float warp = dive * dive * (3.0 - 2.0 * dive);
   if (warp > 0.0001) {
@@ -93,20 +93,20 @@ void main() {
       : vec2(cos(seed * 6.2831), sin(seed * 6.2831));
     vec2 xyPerp = vec2(-xyDir.y, xyDir.x);
 
-    float spiralAngle = warp * (2.4 + 2.0 * seed) + paramA * 6.2831;
+    float spiralAngle = warp * (1.1 + 0.9 * seed) + paramA * 6.2831;
     vec2 rotatedDir = xyDir * cos(spiralAngle) + xyPerp * sin(spiralAngle);
-    float radialExpand = (1.8 + 6.0 * seed) * warp;
+    float radialExpand = (1.6 + 5.2 * seed) * warp;
     float streamZ = mix(
       worldPos.z,
-      cameraPosition.z + mix(3.6, -10.5, fract(seed * 1.97 + uTime * 1.05)),
+      cameraPosition.z + mix(3.8, -11.5, fract(seed * 2.13 + uTime * 1.15)),
       warp
     );
 
     worldPos.xy = mix(worldPos.xy, CORE_CENTER.xy + rotatedDir * (xyLen + radialExpand), warp);
     worldPos.z = streamZ;
 
-    baseSize *= 1.0 + warp * 1.45;
-    lifeFade = mix(lifeFade, mix(0.28, 0.56, seed), warp);
+    baseSize *= 1.0 + warp * 1.15;
+    lifeFade = mix(lifeFade, mix(0.24, 0.48, seed), warp);
   }
 
   vec4 mvPosition = viewMatrix * vec4(worldPos, 1.0);
@@ -149,7 +149,6 @@ void main() {
   if (vRole > 0.5) {
     col = mix(uBrass, uEmber, smoothstep(0.45, 0.92, vColorSeed) * 0.72);
   } else if (vColorSeed < 0.16) {
-    // Subtle quantum cyan hints at the center of the energy core
     col = mix(uPineAsh, uCyan, 0.62 + uDiveIntensity * 0.35);
   } else if (vColorSeed < 0.48) {
     col = mix(uPineAsh, uBrass, ((vColorSeed - 0.16) / 0.32) * 0.58);
@@ -158,6 +157,10 @@ void main() {
   } else {
     col = mix(uEmber, uBrass, ((vColorSeed - 0.82) / 0.18) * 0.35);
   }
+
+  // Cohesive warm-brass & ice-cyan energy streaks during Quantum Breach (zero RGB confetti)
+  vec3 breachBeamCol = mix(uBrass, uCyan, smoothstep(0.35, 0.72, vColorSeed));
+  col = mix(col, breachBeamCol, clamp(uDiveIntensity, 0.0, 1.0) * 0.9);
 
   float alpha = bokeh * vAlpha * vFogFactor;
   gl_FragColor = vec4(col * (0.66 + 0.28 * bokeh + uDiveIntensity * 0.25), alpha);
@@ -265,7 +268,7 @@ export function ArenaParticles() {
     const corePoints = corePointsRef.current;
     if (!corePoints) return;
 
-    const visible = sanctuaryStore.easedProgress < 0.6;
+    const visible = sanctuaryStore.easedProgress < 0.52;
     corePoints.visible = visible;
     if (!visible) return;
 

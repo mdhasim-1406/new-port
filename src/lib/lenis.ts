@@ -58,6 +58,22 @@ export function initSanctuaryScroll(spacerEl: HTMLElement | null): () => void {
     return () => {};
   }
 
+  // Enforce deterministic Refresh-to-Threshold reset on every load/reload
+  if ('scrollRestoration' in window.history) {
+    window.history.scrollRestoration = 'manual';
+  }
+  window.scrollTo(0, 0);
+
+  sanctuaryStore.rawProgress = 0;
+  sanctuaryStore.easedProgress = 0;
+  sanctuaryStore.velocity = 0;
+  sanctuaryStore.diveIntensity = 0;
+  sanctuaryStore.breachIntensity = 0;
+  sanctuaryStore.breachFlash = 0;
+  sanctuaryStore.activeRealm = 'sanctuary';
+  sanctuaryStore.quantumBeat = 'capabilities';
+  sanctuaryStore.hoveredCapabilityIndex = null;
+
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let lenis: Lenis | null = null;
   let onTick: ((time: number) => void) | null = null;
@@ -71,6 +87,7 @@ export function initSanctuaryScroll(spacerEl: HTMLElement | null): () => void {
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
     });
+    lenis.scrollTo(0, { immediate: true });
 
     registerLenis({
       stop: () => lenis?.stop(),
@@ -128,8 +145,8 @@ export function initSanctuaryScroll(spacerEl: HTMLElement | null): () => void {
   window.addEventListener('scroll', onNativeScroll, { passive: true });
   window.addEventListener('resize', onResize, { passive: true });
 
-  // Sync initial scroll position immediately.
-  applyScrollProgress(measureSpacerProgress(spacerEl), 0);
+  // Sync initial scroll position immediately at Threshold (0.00).
+  applyScrollProgress(0, 0);
   ScrollTrigger.refresh();
 
   return () => {

@@ -8,28 +8,32 @@ interface DwellKnot {
  * C1 piecewise cubic Hermite knots mapping raw scroll progress (0..1)
  * to eased camera rail progress (0..1).
  *
- * Stage 5 Dual-Realm dwell & portal timing:
- * - 00 Threshold:          0.00 -> 0.00 (0.00-0.17)
- * - 01 Rotunda:            0.35 -> 0.35 (0.17-0.52, slow plateau across 0.21-0.49 -> 0.315-0.385)
- * -    Quantum Portal Cut: 0.60 -> 0.60 (0.52-0.64 Event Horizon, peak flash/swap at exact 0.60)
- * - 02 Quantum Field:      0.72 -> 0.72 (0.64-0.82, UI reveal >= 0.64)
- * - 03 Contact Realm:      1.00 -> 1.00 (0.82-1.00)
+ * Stage 6 Dual-Realm 2-Beat Dwell & Portal Timing (720vh spacer):
+ * - 00 Threshold:          0.00 -> 0.00 (0.00-0.16)
+ * - 01 Rotunda:            0.32 -> 0.32 (0.16-0.46, plateau 0.21-0.44 -> 0.295-0.355)
+ * -    Quantum Breach:     0.52 -> 0.52 (0.46-0.54 Event Horizon, peak flash/swap at exact 0.52)
+ * - 02-A Capabilities:     0.60 -> 0.60 (0.54-0.67 Waveguide Beat A dwell)
+ * - 02-B Principles:       0.73 -> 0.73 (0.67-0.80 Waveguide Beat B + pylon parting)
+ * - 03 Contact Realm:      1.00 -> 1.00 (0.80-1.00 Cryostat Monolith dwell)
  *
  * Every segment satisfies alpha^2 + beta^2 <= 9 (Fritsch-Carlson condition)
  * with strictly positive slopes, guaranteeing C1 continuity and strict monotonicity.
  */
 export const DWELL_KNOTS: readonly DwellKnot[] = [
   { x: 0.0, y: 0.0, m: 0.45 },
-  { x: 0.17, y: 0.24, m: 2.0 },
-  { x: 0.21, y: 0.315, m: 0.25 },
-  { x: 0.35, y: 0.35, m: 0.22 },
-  { x: 0.49, y: 0.385, m: 0.25 },
-  { x: 0.53, y: 0.47, m: 2.1 },
-  { x: 0.6, y: 0.6, m: 1.85 },
-  { x: 0.68, y: 0.7, m: 0.4 },
-  { x: 0.72, y: 0.72, m: 0.35 },
-  { x: 0.76, y: 0.74, m: 0.45 },
-  { x: 0.83, y: 0.83, m: 1.45 },
+  { x: 0.16, y: 0.24, m: 1.8 },
+  { x: 0.21, y: 0.295, m: 0.28 },
+  { x: 0.32, y: 0.32, m: 0.22 },
+  { x: 0.44, y: 0.355, m: 0.35 },
+  { x: 0.48, y: 0.44, m: 2.0 },
+  { x: 0.52, y: 0.52, m: 1.85 },
+  { x: 0.57, y: 0.585, m: 0.6 },
+  { x: 0.6, y: 0.6, m: 0.32 },
+  { x: 0.65, y: 0.64, m: 0.9 },
+  { x: 0.7, y: 0.715, m: 0.55 },
+  { x: 0.73, y: 0.73, m: 0.32 },
+  { x: 0.78, y: 0.765, m: 0.95 },
+  { x: 0.84, y: 0.855, m: 1.35 },
   { x: 1.0, y: 1.0, m: 0.35 },
 ] as const;
 

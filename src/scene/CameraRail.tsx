@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { sanctuaryStore, setActiveRealm } from '../lib/sanctuaryStore';
 import type { RealmId } from '../types/sanctuary';
 
-const REALM_A_KNOTS = [0.0, 0.14, 0.35, 0.48, 0.56, 0.6] as const;
-const REALM_B_KNOTS = [0.6, 0.66, 0.72, 0.86, 1.0] as const;
+const REALM_A_KNOTS = [0.0, 0.105, 0.32, 0.44, 0.49, 0.52] as const;
+const REALM_B_KNOTS = [0.52, 0.6, 0.73, 0.85, 1.0] as const;
 const MAX_BANK_RAD = THREE.MathUtils.degToRad(2.0);
-const PORTAL_THRESHOLD = 0.6;
+const PORTAL_THRESHOLD = 0.52;
 
 // Verified Spatial Macro Inspection Camera Dive targets around front relic anchor (0, 1.35, -11.9)
 const DESKTOP_INSPECT_POS = new THREE.Vector3(0.0, 1.48, -8.25);
@@ -120,8 +120,8 @@ export function CameraRail() {
   const initializedRef = useRef(false);
   const prevRealmRef = useRef<RealmId>('sanctuary');
 
-  const dampedPosRef = useRef(new THREE.Vector3(0, 1.35, 14.5));
-  const dampedLookRef = useRef(new THREE.Vector3(0, 1.45, 4.0));
+  const dampedPosRef = useRef(new THREE.Vector3(0, 2.55, 13.8));
+  const dampedLookRef = useRef(new THREE.Vector3(0, 2.55, 6.0));
   const dampedPointerRef = useRef(new THREE.Vector2(0, 0));
   const dampedBankRef = useRef(0);
   const inspectDiveRef = useRef(0);
@@ -133,12 +133,12 @@ export function CameraRail() {
   const rails = useMemo(() => {
     const realmADesktopPos = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(0, 1.35, 14.5), // 0.00 Threshold
-        new THREE.Vector3(0, 1.35, 2.0), // 0.14 Archway glide
-        new THREE.Vector3(-1.2, 1.45, -6.8), // 0.35 Rotunda
-        new THREE.Vector3(-1.55, 1.65, -9.2), // 0.48 Swing left clear of front pedestal
-        new THREE.Vector3(-1.15, 1.75, -12.6), // 0.56 Plunge arc toward center core
-        new THREE.Vector3(0, 1.35, -15.4), // 0.60 Dead-center Quantum Event Horizon
+        new THREE.Vector3(0, 2.55, 13.8), // 0.00 Threshold Kinetic Aperture Vault
+        new THREE.Vector3(0, 2.35, 3.2), // 0.105 Glide cleanly through circular opening (cy=2.55, z=6.0)
+        new THREE.Vector3(-1.2, 1.45, -6.8), // 0.32 Rotunda Dwell
+        new THREE.Vector3(-1.55, 1.65, -9.2), // 0.44 Swing left clear of front pedestal
+        new THREE.Vector3(-1.15, 1.75, -12.6), // 0.49 Plunge arc toward center core
+        new THREE.Vector3(0, 1.35, -15.4), // 0.52 Dead-center Quantum Event Horizon
       ],
       false,
       'centripetal',
@@ -146,8 +146,8 @@ export function CameraRail() {
 
     const realmADesktopLook = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(0, 1.45, 4.0),
-        new THREE.Vector3(0, 1.35, -9.0),
+        new THREE.Vector3(0, 2.55, 6.0),
+        new THREE.Vector3(0, 1.85, -9.0),
         new THREE.Vector3(-0.05, 1.15, -14.8),
         new THREE.Vector3(-0.15, 1.28, -15.2),
         new THREE.Vector3(0, 1.35, -15.5),
@@ -159,12 +159,12 @@ export function CameraRail() {
 
     const realmAMobilePos = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(0, 1.35, 14.5),
-        new THREE.Vector3(0, 1.35, 2.0),
-        new THREE.Vector3(0, 0.92, -5.8), // 0.35 Rotunda mobile upper framing
-        new THREE.Vector3(-0.9, 1.55, -8.8), // 0.48 Clear front pedestal cleanly
+        new THREE.Vector3(0, 2.55, 14.2),
+        new THREE.Vector3(0, 2.35, 3.2),
+        new THREE.Vector3(0, 0.92, -5.8), // 0.32 Rotunda mobile upper framing
+        new THREE.Vector3(-0.9, 1.55, -8.8), // 0.44 Clear front pedestal cleanly
         new THREE.Vector3(-0.75, 1.68, -12.4),
-        new THREE.Vector3(0, 1.35, -15.4), // 0.60 Dead-center Quantum Event Horizon
+        new THREE.Vector3(0, 1.35, -15.4), // 0.52 Dead-center Quantum Event Horizon
       ],
       false,
       'centripetal',
@@ -172,8 +172,8 @@ export function CameraRail() {
 
     const realmAMobileLook = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(0, 1.45, 4.0),
-        new THREE.Vector3(0, 1.35, -9.0),
+        new THREE.Vector3(0, 2.55, 6.0),
+        new THREE.Vector3(0, 1.85, -9.0),
         new THREE.Vector3(0, 0.32, -14.8),
         new THREE.Vector3(0, 1.25, -15.2),
         new THREE.Vector3(0, 1.35, -15.5),
@@ -185,11 +185,11 @@ export function CameraRail() {
 
     const realmBDesktopPos = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(0, 1.55, 11.5), // 0.60 Portal emergence into Quantum Dimension
-        new THREE.Vector3(0, 1.45, 8.8), // 0.66 Deceleration
-        new THREE.Vector3(0, 1.4, 7.8), // 0.72 Quantum Field Dwell
-        new THREE.Vector3(0, 0.95, 6.2), // 0.86 Approach Contact Realm
-        new THREE.Vector3(0, 0.55, 4.8), // 1.00 Contact Realm (core framed right 52%)
+        new THREE.Vector3(0, 1.25, 11.0), // 0.52 Realm B entry down Waveguide Corridor
+        new THREE.Vector3(0, 1.35, -3.5), // 0.60 Beat 02-A Capabilities Dwell
+        new THREE.Vector3(0, 1.65, -17.5), // 0.73 Beat 02-B Principles Dwell (pylons parting)
+        new THREE.Vector3(0, 1.1, -23.0), // 0.85 Approach Cryostat Monolith
+        new THREE.Vector3(0, 0.55, -27.2), // 1.00 Contact Realm (5-deck Cryostat framed right 52%)
       ],
       false,
       'centripetal',
@@ -197,11 +197,11 @@ export function CameraRail() {
 
     const realmBDesktopLook = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(0.2, 0.65, -1.5),
-        new THREE.Vector3(0.35, 0.45, -1.5),
-        new THREE.Vector3(0.45, 0.35, -1.5),
-        new THREE.Vector3(0.55, 0.28, -1.5),
-        new THREE.Vector3(0.65, 0.25, -1.5),
+        new THREE.Vector3(0, 1.15, -18.0),
+        new THREE.Vector3(0, 1.15, -22.0),
+        new THREE.Vector3(0.2, 0.95, -34.0),
+        new THREE.Vector3(0.45, 0.5, -34.0),
+        new THREE.Vector3(0.55, 0.3, -34.0),
       ],
       false,
       'centripetal',
@@ -209,11 +209,11 @@ export function CameraRail() {
 
     const realmBMobilePos = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(0, 1.55, 11.5),
-        new THREE.Vector3(0, 1.45, 8.8),
-        new THREE.Vector3(0, 1.4, 7.8),
-        new THREE.Vector3(0, 0.95, 6.2),
-        new THREE.Vector3(0, 0.62, 5.4), // 1.00 Mobile upper-42% Quantum Core framing
+        new THREE.Vector3(0, 1.25, 11.0),
+        new THREE.Vector3(0, 1.35, -3.5),
+        new THREE.Vector3(0, 1.65, -17.5),
+        new THREE.Vector3(0, 1.15, -22.6),
+        new THREE.Vector3(0, 0.65, -25.8), // 1.00 Mobile upper-42% Cryostat framing above Contact
       ],
       false,
       'centripetal',
@@ -221,11 +221,11 @@ export function CameraRail() {
 
     const realmBMobileLook = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(0, 0.65, -2.5),
-        new THREE.Vector3(0, 0.68, -2.5),
-        new THREE.Vector3(0, 0.7, -2.5),
-        new THREE.Vector3(0, 0.68, -2.5),
-        new THREE.Vector3(0, 0.65, -2.5),
+        new THREE.Vector3(0, 1.15, -18.0),
+        new THREE.Vector3(0, 1.15, -22.0),
+        new THREE.Vector3(0, 0.95, -34.0),
+        new THREE.Vector3(0, 0.68, -34.0),
+        new THREE.Vector3(0, 0.55, -34.0),
       ],
       false,
       'centripetal',
@@ -317,15 +317,16 @@ export function CameraRail() {
     scratch.targetPos.lerpVectors(scratch.posMobile, scratch.posDesktop, desktopWeight);
     scratch.targetLook.lerpVectors(scratch.lookMobile, scratch.lookDesktop, desktopWeight);
 
-    // Compute Quantum Breach telemetry (peaking cleanly at exact t = 0.60)
+    // Compute Quantum Breach telemetry (peaking cleanly at exact t = 0.52)
     const breachIntensity =
-      reduced || isInspecting ? 0 : computeAsymmetricBell(eased, 0.52, PORTAL_THRESHOLD, 0.65);
+      reduced || isInspecting ? 0 : computeAsymmetricBell(eased, 0.45, PORTAL_THRESHOLD, 0.555);
     const breachFlash =
-      reduced || isInspecting ? 0 : computeAsymmetricBell(eased, 0.575, PORTAL_THRESHOLD, 0.625);
+      reduced || isInspecting ? 0 : computeAsymmetricBell(eased, 0.505, PORTAL_THRESHOLD, 0.538);
 
     sanctuaryStore.breachIntensity = breachIntensity;
     sanctuaryStore.breachFlash = breachFlash;
     sanctuaryStore.diveIntensity = breachIntensity;
+    sanctuaryStore.quantumBeat = eased >= 0.67 ? 'principles' : 'capabilities';
 
     // Spatial Macro Inspection Camera Dive when inspectedProjectId is active
     const targetInspect = isInspecting ? 1 : 0;
@@ -441,8 +442,8 @@ export function CameraRail() {
     if (camera instanceof THREE.PerspectiveCamera) {
       const baseDesktopFov = nextRealm === 'quantum' ? 44 : 42;
       const baseMobileFov = 52;
-      const desktopRailFov = THREE.MathUtils.lerp(baseDesktopFov, 66, breachIntensity);
-      const mobileRailFov = THREE.MathUtils.lerp(baseMobileFov, 68, breachIntensity);
+      const desktopRailFov = THREE.MathUtils.lerp(baseDesktopFov, 62, breachIntensity);
+      const mobileRailFov = THREE.MathUtils.lerp(baseMobileFov, 64, breachIntensity);
       const railFov = THREE.MathUtils.lerp(mobileRailFov, desktopRailFov, desktopWeight);
 
       const inspectFov = THREE.MathUtils.lerp(58, 40, desktopWeight);

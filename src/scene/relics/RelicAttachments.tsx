@@ -260,13 +260,17 @@ export function RelicAttachments({
       if (fpAnchor) {
         const fpMesh = createHologramPlane(
           rig,
-          0.48,
-          0.58,
+          0.5,
+          0.6,
           textures.fraudshieldFingerprint,
-          0.98,
+          0.96,
         );
-        fpMesh.position.set(0, 0.06, 0.08);
-        fpMesh.renderOrder = 8;
+        if (fpMesh.material instanceof THREE.MeshBasicMaterial) {
+          fpMesh.material.blending = THREE.AdditiveBlending;
+          fpMesh.material.opacity = 0.96;
+        }
+        fpMesh.position.set(0, 0.06, 0.085);
+        fpMesh.renderOrder = 9;
         mountToAnchor(rig, fpAnchor, fpMesh);
       }
 
@@ -283,7 +287,7 @@ export function RelicAttachments({
             textures.fraudshieldCards[key],
             0.93,
           );
-          const angle = (idx * Math.PI) / 2;
+          const angle = (idx * Math.PI) / 2 + 0.78;
           pane.position.set(Math.cos(angle) * 0.68, -0.14, Math.sin(angle) * 0.68);
           pane.rotation.y = -angle + Math.PI / 2;
           rig.fraudOrbitPanes.push(pane);
@@ -427,7 +431,7 @@ export function RelicAttachments({
     if (rig.fraudOrbitPanes.length > 0) {
       const radius = 0.68;
       rig.fraudOrbitPanes.forEach((pane, idx) => {
-        const angle = (idx * Math.PI) / 2 + elapsed * 0.48;
+        const angle = (idx * Math.PI) / 2 + 0.78 + elapsed * 0.42;
         pane.position.set(
           Math.cos(angle) * radius,
           -0.14 + Math.sin(elapsed * 1.4 + idx * 1.57) * 0.032,

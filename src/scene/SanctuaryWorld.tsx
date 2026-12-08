@@ -22,7 +22,7 @@ export function SanctuaryWorld() {
 
   useFrame(() => {
     const showRealmA =
-      sanctuaryStore.easedProgress < 0.6 || sanctuaryStore.inspectedProjectId !== null;
+      sanctuaryStore.easedProgress < 0.52 || sanctuaryStore.inspectedProjectId !== null;
     if (realmARef.current) {
       realmARef.current.visible = showRealmA;
     }

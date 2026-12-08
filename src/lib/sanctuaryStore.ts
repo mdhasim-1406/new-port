@@ -11,14 +11,14 @@ import type {
 } from '../types/sanctuary';
 
 export const SANCTUARY_PALETTE = {
-  bgVoid: '#101312',
-  bgFog: '#111714',
-  bgPineMist: '#16201B',
-  stoneShadow: '#232926',
-  stoneMid: '#3A423E',
+  bgVoid: '#0C100F',
+  bgFog: '#111815',
+  bgPineMist: '#111815',
+  stoneShadow: '#1E2623',
+  stoneMid: '#343E3A',
   inkPrimary: '#EAE6DF',
   inkMuted: '#919993',
-  signalEmber: '#B54636',
+  signalEmber: '#C84B31',
   signalBrass: '#C69B6D',
 } as const;
 
@@ -30,7 +30,7 @@ export const CHAMBER_BANDS: readonly ChamberBand[] = [
     label: '00 / THRESHOLD',
     title: 'Threshold',
     start: 0.0,
-    end: 0.17,
+    end: 0.16,
     dwellCenter: 0.0,
   },
   {
@@ -39,9 +39,9 @@ export const CHAMBER_BANDS: readonly ChamberBand[] = [
     code: '01',
     label: '01 / ROTUNDA',
     title: 'Exhibition Rotunda',
-    start: 0.17,
-    end: 0.52,
-    dwellCenter: 0.35,
+    start: 0.16,
+    end: 0.46,
+    dwellCenter: 0.32,
   },
   {
     id: 'horizon',
@@ -49,9 +49,9 @@ export const CHAMBER_BANDS: readonly ChamberBand[] = [
     code: '02',
     label: '02 / QUANTUM FIELD',
     title: 'Quantum Field',
-    start: 0.52,
-    end: 0.82,
-    dwellCenter: 0.72,
+    start: 0.46,
+    end: 0.8,
+    dwellCenter: 0.6,
   },
   {
     id: 'clearing',
@@ -59,7 +59,7 @@ export const CHAMBER_BANDS: readonly ChamberBand[] = [
     code: '03',
     label: '03 / CONTACT REALM',
     title: 'Contact Realm',
-    start: 0.82,
+    start: 0.8,
     end: 1.0,
     dwellCenter: 1.0,
   },
@@ -74,6 +74,8 @@ export const sanctuaryStore: SanctuaryStoreState = {
   breachFlash: 0,
   activeRealm: 'sanctuary',
   activeChamber: 0,
+  quantumBeat: 'capabilities',
+  hoveredCapabilityIndex: null,
   activeProjectIndex: 0,
   rotundaAngle: 0,
   rotundaAngularVelocity: 0,
@@ -286,6 +288,10 @@ export function cycleFinaleShape(): void {
 
 export function setHoveredContactAction(action: ContactActionId | null): void {
   sanctuaryStore.hoveredContactAction = action;
+}
+
+export function setHoveredCapabilityIndex(index: number | null): void {
+  sanctuaryStore.hoveredCapabilityIndex = index;
 }
 
 export function triggerQuantumCollapse(): void {

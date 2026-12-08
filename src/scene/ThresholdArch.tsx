@@ -1,98 +1,182 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useGLTF } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { sanctuaryStore } from '../lib/sanctuaryStore';
+import { useReducedMotionRef } from './shaders/motionPreference';
 
-function createArchGeometry(): THREE.ExtrudeGeometry {
-  const shape = new THREE.Shape();
+const THRESHOLD_GATE_URL = '/models/threshold-gate.glb';
+const BLADE_NAMES = [
+  'Iris_Blade_01',
+  'Iris_Blade_02',
+  'Iris_Blade_03',
+  'Iris_Blade_04',
+  'Iris_Blade_05',
+  'Iris_Blade_06',
+] as const;
+const MAX_BLADE_OPEN_RAD = -1.42;
 
-  // Continuous counter-clockwise inverted-U monolithic arch profile
-  shape.moveTo(-5.25, -0.25);
-  shape.lineTo(-4.85, 4.8);
-  shape.bezierCurveTo(-4.85, 7.85, 4.85, 7.85, 4.85, 4.8);
-  shape.lineTo(5.25, -0.25);
-  shape.lineTo(2.95, -0.25);
-  shape.lineTo(2.95, 3.25);
-  shape.bezierCurveTo(2.95, 6.25, -2.95, 6.25, -2.95, 3.25);
-  shape.lineTo(-2.95, -0.25);
-  shape.closePath();
+type ExtendGLTFLoader = NonNullable<Parameters<typeof useGLTF>[3]>;
+const extendMeshoptLoader: ExtendGLTFLoader = (loader) => {
+  loader.setMeshoptDecoder(MeshoptDecoder);
+};
 
-  const depth = 1.45;
-  const geom = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: 0.36,
-    bevelSize: 0.28,
-    bevelSegments: 10,
-    curveSegments: 48,
-  });
+useGLTF.preload(THRESHOLD_GATE_URL, true, false, extendMeshoptLoader);
 
-  geom.translate(0, 0, -depth / 2);
-  geom.computeVertexNormals();
-  return geom;
-}
-
-function createInnerRevealGeometry(): THREE.ExtrudeGeometry {
-  const shape = new THREE.Shape();
-  shape.moveTo(-3.12, -0.1);
-  shape.lineTo(-3.12, 3.28);
-  shape.bezierCurveTo(-3.12, 6.48, 3.12, 6.48, 3.12, 3.28);
-  shape.lineTo(3.12, -0.1);
-  shape.lineTo(2.58, -0.1);
-  shape.lineTo(2.58, 3.22);
-  shape.bezierCurveTo(2.58, 5.88, -2.58, 5.88, -2.58, 3.22);
-  shape.lineTo(-2.58, -0.1);
-  shape.closePath();
-
-  const depth = 0.55;
-  const geom = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: 0.08,
-    bevelSize: 0.06,
-    bevelSegments: 4,
-    curveSegments: 48,
-  });
-
-  geom.translate(0, 0, -depth / 2);
-  geom.computeVertexNormals();
-  return geom;
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
 }
 
 /**
- * Monumental soft-carved basalt Threshold Archway at z = +6 with warm
- * ember-tungsten spill light glowing softly from beyond the inner reveal (z = +4.2).
+ * Blender 5.2 LTS Kinetic Aperture Vault at z = +6:
+ * - Center circular opening at world (0, 2.55, 6.0)
+ * - 6 interlocking iris blades pivot outward around radius 2.18 clearance
+ * - Warm cursor-reveal spotlight sweeps brushed-brass & basalt chamfers at rest
  */
+interface ThresholdRigState {
+  blades: (THREE.Object3D | null)[];
+  centerSeal: THREE.Object3D | null;
+  baseSealZ: number;
+}
+
 export function ThresholdArch() {
-  const archGeometry = useMemo(() => createArchGeometry(), []);
-  const revealGeometry = useMemo(() => createInnerRevealGeometry(), []);
+  const gltf = useGLTF(THRESHOLD_GATE_URL, true, false, extendMeshoptLoader);
+  const reducedMotionRef = useReducedMotionRef();
+  const cursorLightRef = useRef<THREE.PointLight>(null);
+  const backSpillLightRef = useRef<THREE.PointLight>(null);
+  const dampedCursorRef = useRef(new THREE.Vector2(0, 0));
+  const openDampedRef = useRef(0);
+  const rigRef = useRef<ThresholdRigState | null>(null);
+
+  const sceneData = useMemo(() => {
+    const cloned = gltf.scene.clone(true);
+    const clonedMaterials: THREE.Material[] = [];
+
+    cloned.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        if (Array.isArray(obj.material)) {
+          const mats = obj.material.map((m) => {
+            const copy = m.clone();
+            clonedMaterials.push(copy);
+            return copy;
+          });
+          obj.material = mats;
+        } else if (obj.material) {
+          const copy = obj.material.clone();
+          clonedMaterials.push(copy);
+          obj.material = copy;
+        }
+      }
+    });
+
+    return { scene: cloned, clonedMaterials };
+  }, [gltf.scene]);
 
   useEffect(() => {
+    const { scene, clonedMaterials } = sceneData;
+    const blades = BLADE_NAMES.map((name) => scene.getObjectByName(name) ?? null);
+    const centerSeal = scene.getObjectByName('Center_Seal') ?? null;
+    const baseSealZ = centerSeal ? centerSeal.position.z : 0.14;
+    rigRef.current = { blades, centerSeal, baseSealZ };
+
     return () => {
-      archGeometry.dispose();
-      revealGeometry.dispose();
+      rigRef.current = null;
+      for (const mat of clonedMaterials) {
+        mat.dispose();
+      }
     };
-  }, [archGeometry, revealGeometry]);
+  }, [sceneData]);
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const reduced = reducedMotionRef.current;
+
+    const targetOpen = smoothstep(0.01, 0.105, sanctuaryStore.easedProgress);
+    openDampedRef.current = THREE.MathUtils.damp(
+      openDampedRef.current,
+      targetOpen,
+      reduced ? 24 : 11.0,
+      dt,
+    );
+    const open = openDampedRef.current;
+
+    const rig = rigRef.current;
+    if (rig) {
+      for (const blade of rig.blades) {
+        if (blade) {
+          blade.rotation.set(0, 0, MAX_BLADE_OPEN_RAD * open);
+        }
+      }
+
+      if (rig.centerSeal) {
+        const idleBreathe =
+          reduced || open > 0.04 ? 0 : Math.sin(state.clock.elapsedTime * 1.45) * 0.025;
+        const sealWithdraw = smoothstep(0.02, 0.45, open);
+        rig.centerSeal.position.set(
+          0,
+          (rig.centerSeal.userData.baseY ?? (rig.centerSeal.userData.baseY = rig.centerSeal.position.y)) +
+            sealWithdraw * 2.4,
+          rig.baseSealZ + idleBreathe - sealWithdraw * 0.55,
+        );
+        const sealScale = Math.max(0.005, 1 - sealWithdraw * 0.995);
+        rig.centerSeal.scale.setScalar(sealScale);
+        Reflect.set(rig.centerSeal, 'visible', sealWithdraw < 0.92);
+      }
+    }
+
+    // Frame-1 cursor-reveal grazing spotlight sweeping iris & brass bezel
+    const targetPx = reduced ? 0 : THREE.MathUtils.clamp(sanctuaryStore.pointer.x, -1, 1);
+    const targetPy = reduced ? 0 : THREE.MathUtils.clamp(sanctuaryStore.pointer.y, -1, 1);
+    dampedCursorRef.current.x = THREE.MathUtils.damp(dampedCursorRef.current.x, targetPx, 6.0, dt);
+    dampedCursorRef.current.y = THREE.MathUtils.damp(dampedCursorRef.current.y, targetPy, 6.0, dt);
+
+    if (cursorLightRef.current) {
+      cursorLightRef.current.position.set(
+        dampedCursorRef.current.x * 3.8,
+        2.55 + dampedCursorRef.current.y * 2.0,
+        2.8,
+      );
+      cursorLightRef.current.intensity = THREE.MathUtils.lerp(8.5, 2.5, open);
+    }
+
+    if (backSpillLightRef.current) {
+      backSpillLightRef.current.intensity = 6.0 + open * 18.0;
+    }
+  });
 
   return (
     <group name="threshold-arch" position={[0, 0, 6]}>
-      {/* Main sculpted stone monolith */}
-      <mesh geometry={archGeometry}>
-        <meshStandardMaterial color="#272E2A" roughness={0.84} metalness={0.09} />
-      </mesh>
+      <primitive object={sceneData.scene} />
 
-      {/* Recessed inner basalt-serpentine reveal lip catching the ember spill */}
-      <mesh geometry={revealGeometry} position={[0, 0, -0.68]}>
-        <meshStandardMaterial color="#343C38" roughness={0.72} metalness={0.14} />
-      </mesh>
+      {/* Cursor-tracked warm tungsten reveal grazing front iris petals & brass bezel */}
+      <pointLight
+        ref={cursorLightRef}
+        position={[0, 2.55, 2.6]}
+        color="#E8C59B"
+        intensity={18}
+        distance={14}
+        decay={2}
+      />
 
-      {/* Subtle architectural brushed-brass sill line across the threshold floor */}
-      <mesh position={[0, 0.006, 0]}>
-        <boxGeometry args={[5.4, 0.012, 0.045]} />
-        <meshStandardMaterial color="#C69B6D" roughness={0.42} metalness={0.78} />
-      </mesh>
+      {/* Golden volumetric Rotunda spill pouring forward as the aperture parts */}
+      <pointLight
+        ref={backSpillLightRef}
+        position={[0, 2.55, -2.5]}
+        color="#E8C59B"
+        intensity={6}
+        distance={16}
+        decay={2}
+      />
 
-      {/* Warm ember-tungsten spill light just beyond the inner arch reveal (world z = +4.2) */}
-      <pointLight position={[0, 3.35, -1.8]} color="#B54636" intensity={10.5} distance={11.5} decay={2} />
-      <pointLight position={[0, 2.15, -1.7]} color="#C69B6D" intensity={5.2} distance={9.5} decay={2} />
+      {/* Subtle architectural brushed-brass sill datum line at threshold floor */}
+      <mesh position={[0, 0.005, 0.56]}>
+        <boxGeometry args={[5.4, 0.01, 0.04]} />
+        <meshStandardMaterial color="#C69B6D" roughness={0.38} metalness={0.82} />
+      </mesh>
     </group>
   );
 }

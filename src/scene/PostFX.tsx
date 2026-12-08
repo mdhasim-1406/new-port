@@ -8,8 +8,8 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { sanctuaryStore } from '../lib/sanctuaryStore';
 import { useReducedMotionRef } from './shaders/motionPreference';
 
-const IDLE_ABERRATION = 0.00035;
-const MAX_ABERRATION = 0.0052;
+const IDLE_ABERRATION = 0.0003;
+const MAX_ABERRATION = 0.002;
 const VELOCITY_FOR_MAX_ABERRATION = 0.065;
 const MAX_POST_DPR = 1.5;
 
@@ -51,8 +51,8 @@ const BasaltPostShader = {
       vec2 centered = vUv - 0.5;
       float radialDist = length(centered);
       vec2 warpedUv = vUv - centered * (uBreachWarp * 0.14 * (0.35 + radialDist));
-      float breachDispersion = uBreachWarp * 0.012 * (0.4 + radialDist * 1.3);
-      vec2 offset = centered * (uAberration * (0.45 + radialDist * 1.4)) + centered * breachDispersion;
+      float breachDispersion = uBreachWarp * 0.0008 * (0.4 + radialDist * 0.8);
+      vec2 offset = centered * clamp(uAberration * (0.45 + radialDist * 1.1) + breachDispersion, 0.0, 0.0026);
 
       float r = texture2D(tDiffuse, clamp(warpedUv + offset, 0.001, 0.999)).r;
       vec4 baseSample = texture2D(tDiffuse, clamp(warpedUv, 0.001, 0.999));
@@ -193,7 +193,7 @@ export function PostFX() {
     uniforms.uBreachWarp.value = sanctuaryStore.breachIntensity;
     uniforms.uBreachFlash.value = sanctuaryStore.breachFlash;
     uniforms.uVignetteColor.value.set(
-      sanctuaryStore.activeRealm === 'quantum' ? '#080C10' : '#131110',
+      sanctuaryStore.activeRealm === 'quantum' ? '#070B0E' : '#0C100F',
     );
 
     pipeline.renderPass.camera = camera;

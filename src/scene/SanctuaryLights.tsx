@@ -6,13 +6,13 @@ import { sanctuaryStore } from '../lib/sanctuaryStore';
 import type { ProjectIndex } from '../types/sanctuary';
 import { useReducedMotionRef } from './shaders/motionPreference';
 
-const BG_SANCTUARY = new THREE.Color('#101312');
-const FOG_SANCTUARY = new THREE.Color('#111714');
-const FOG_DENSITY_SANCTUARY = 0.042;
+const BG_SANCTUARY = new THREE.Color('#0C100F');
+const FOG_SANCTUARY = new THREE.Color('#111815');
+const FOG_DENSITY_SANCTUARY = 0.038;
 
-const BG_QUANTUM = new THREE.Color('#080C10');
-const FOG_QUANTUM = new THREE.Color('#0A1116');
-const FOG_DENSITY_QUANTUM = 0.026;
+const BG_QUANTUM = new THREE.Color('#070B0E');
+const FOG_QUANTUM = new THREE.Color('#0B1218');
+const FOG_DENSITY_QUANTUM = 0.022;
 
 const RELIC_ACCENT_COLORS: Record<ProjectIndex, THREE.Color> = {
   0: new THREE.Color('#38BDF8'), // AirCast: Atmospheric Cyan
@@ -74,8 +74,8 @@ export function SanctuaryLights() {
 
   return (
     <group name="sanctuary-lights">
-      <color ref={bgColorRef} attach="background" args={['#101312']} />
-      <fogExp2 ref={fogRef} attach="fog" args={['#111714', FOG_DENSITY_SANCTUARY]} />
+      <color ref={bgColorRef} attach="background" args={['#0C100F']} />
+      <fogExp2 ref={fogRef} attach="fog" args={['#111815', FOG_DENSITY_SANCTUARY]} />
 
       <Environment frames={1} resolution={256}>
         <Lightformer
@@ -112,11 +112,11 @@ export function SanctuaryLights() {
         />
       </Environment>
 
-      <ambientLight color="#16201B" intensity={0.44} />
-      <hemisphereLight args={['#283B32', '#101312', 0.52]} />
+      <ambientLight color="#111815" intensity={0.44} />
+      <hemisphereLight args={['#283B32', '#0C100F', 0.52]} />
 
       {/* Managed spotlight targets */}
-      <primitive object={thresholdTarget} position={[0, 0.35, 5.8]} />
+      <primitive object={thresholdTarget} position={[0, 2.35, 6.0]} />
       <primitive object={frontRelicTarget} position={[0, 1.35, -11.9]} />
       <primitive object={floorPoolTarget} position={[0, 0.25, -11.9]} />
 
