@@ -33,6 +33,9 @@ const START: WorldName = new URLSearchParams(location.search).get('world') === '
 /** How far into a section the text is fully shown, so links land on a composed view. */
 const LANDING: Record<string, string> = { top: '0px', contact: '45%' };
 
+/** What the phone's expander reveals, by chapter. */
+const MORE: Record<string, string> = { craft: 'See the five', contact: 'At a glance' };
+
 function Chapter({ id, poster, active, onExplore, head, children }: { id: string; poster: string; active: string; onExplore?: (id: string) => void; head: ReactNode; children: ReactNode }) {
   const [more, setMore] = useState(false);
   // Panels are pinned to the screen, so tabbing into another chapter has to bring the page along.
@@ -49,12 +52,12 @@ function Chapter({ id, poster, active, onExplore, head, children }: { id: string
             <div className="foot">
               {id !== 'top' && (
                 <button type="button" className="more" aria-expanded={more} onClick={() => setMore(!more)}>
-                  {more ? 'Less' : 'Details'}
+                  {more ? 'Hide' : (MORE[id] ?? 'Highlights')}
                 </button>
               )}
               {onExplore && (
                 <button type="button" className="explore-open" onClick={() => onExplore(id)}>
-                  Explore this island
+                  Look around in 3D
                 </button>
               )}
             </div>
@@ -314,7 +317,7 @@ export function App() {
           disabled={passage === 'loading'}
           onClick={passage === 'crossing' ? () => skipRef.current?.abort() : cross}
         >
-          {passage === 'crossing' ? 'Skip' : passage === 'loading' ? 'One moment' : world === 'sky' ? 'Turn it to silicon' : 'Turn it back to sky'}
+          {passage === 'crossing' ? 'Skip' : passage === 'loading' ? 'One moment' : world === 'sky' ? 'Enter the silicon world' : 'Return to the sky'}
         </button>
       )}
 
@@ -337,6 +340,7 @@ export function App() {
             </p>
             <h2>{HEADLINES[p.id]}</h2>
           </>}>
+            <p className="what">{p.subtitle}</p>
             <div className="rail">
               <div className="summary">
                 <p className="lede">{p.summary}</p>
@@ -380,7 +384,7 @@ export function App() {
             </div>
             <div className="actions">
               <button type="button" className="btn solid" onClick={() => setOpen(p)}>
-                Open case file
+                View project
               </button>
               {p.links.map((link) => (
                 <a key={link.href} className="btn" href={link.href} target="_blank" rel="noreferrer">

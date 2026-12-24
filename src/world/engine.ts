@@ -244,7 +244,7 @@ export function createWorld(
   const resize = () => {
     width = canvas.clientWidth || innerWidth;
     height = canvas.clientHeight || innerHeight;
-    narrow = width < 860;
+    narrow = width < 860 && height > width * 0.8;
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     lens.resize();
@@ -347,6 +347,8 @@ export function createWorld(
 
   renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.05, (now - last) / 1000);
+    /** The camera keeps real time, so a slow frame never makes a trip longer. */
+    const real = Math.min(0.25, (now - last) / 1000);
     last = now;
     const still = reduced.matches;
     if (!still) time += dt;
@@ -357,7 +359,7 @@ export function createWorld(
     let birdsGone = space;
     gust = 0;
     if (event) {
-      t = event.t = Math.min(LENGTH, event.t + dt);
+      t = event.t = Math.min(LENGTH, event.t + dt * (1.35 + 0.75 * smooth(event.t, 4.2, 5.4) * (1 - smooth(event.t, 8.4, 9.8)))); // loose dust passes quickest
       const out = event.mode === 1;
       space = out ? smooth(t, 3.8, 6.8) : 1 - smooth(t, 8.2, 13.6);
       staged = smooth(t, 0, 2.2) * (1 - smooth(t, LENGTH - 2.4, LENGTH));
@@ -376,7 +378,7 @@ export function createWorld(
       velocity = 0;
     } else {
       // Long jumps (route links) fly faster, so no trip drags.
-      const next = glide(s, shot, velocity, 0.5, Math.max(1.1, Math.abs(shot - s) * 1.2), dt);
+      const next = glide(s, shot, velocity, 0.5, Math.max(1.1, Math.abs(shot - s) * 1.2), real);
       s = clamp(next.value, 0, SHOT_COUNT - 1);
       velocity = next.velocity;
     }
@@ -557,10 +559,16 @@ export function createWorld(
     renderer.setRenderTarget(null);
     return compiled;
   };
+  /** Background work waits while the visitor is travelling. */
+  const rest = async () => {
+    do await new Promise((r) => setTimeout(r, 40));
+    while (!disposed && !event && pace > 0.05);
+  };
   const loadStation = () => (stationLoad ??= (async () => {
     for (let i = 0; i < station.count; i++) {
       try {
         const { root: group } = await station.load(i);
+        if (!silicon) await rest();
         if (disposed) return;
         await compile(group);
         if (disposed) return;
@@ -579,8 +587,8 @@ export function createWorld(
     await loadStation();
     await loadIslands();
     if (disposed) return;
-    await crossing.prepare(islands.map((island) => island.root), false, compile, warm);
-    await crossing.prepare(machineRoots(), true, compile, warm);
+    await crossing.prepare(islands.map((island) => island.root), false, compile, warm, rest);
+    await crossing.prepare(machineRoots(), true, compile, warm, rest);
     await compile(giant.group);
     if (!disposed) warm(giant.group);
   })());

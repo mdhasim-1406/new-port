@@ -272,7 +272,7 @@ export function createCrossing(scene: THREE.Scene, small: boolean) {
   return {
     grains,
     /** Build and compile everything a crossing needs, without ever showing it to the render loop. */
-    async prepare(roots: THREE.Object3D[], machine: boolean, compile: (o: THREE.Object3D) => Promise<unknown>, warm: (o: THREE.Object3D) => void) {
+    async prepare(roots: THREE.Object3D[], machine: boolean, compile: (o: THREE.Object3D) => Promise<unknown>, warm: (o: THREE.Object3D) => void, rest: () => Promise<void>) {
       if (!machine) {
         roots.forEach((root) =>
           root.traverse((o) => {
@@ -281,16 +281,17 @@ export function createCrossing(scene: THREE.Scene, small: boolean) {
           }),
         );
       }
-      dress(roots, machine);
-      const jobs = [...roots.map(compile), compile(grains)];
-      undress();
-      await Promise.all(jobs);
       // Draw each one once: a shader is only really finished after its first use.
       for (const root of [...roots, grains]) {
         dress([root], machine);
+        const compiled = compile(root);
+        undress();
+        await compiled;
+        await rest();
+        dress([root], machine);
         warm(root);
         undress();
-        await new Promise((r) => setTimeout(r, 30));
+        await rest();
       }
     },
     /** `leaving` and `arriving` are the models of the chapter in view; the lists hold every model of each world. */

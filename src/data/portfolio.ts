@@ -214,7 +214,7 @@ export const PROJECTS: PortfolioProject[] = [
     id: 'helpdesk',
     index: '03',
     title: 'HelpDesk Pro',
-    subtitle: 'Solo internship build · Adroit Technologies',
+    subtitle: 'Ticketing and support API, built solo as an intern at Adroit Technologies',
     summary:
       'Internal ticketing and support API owned end-to-end—from relational schema and 4-role RBAC to integration tests—delivered in three days.',
     problem:
