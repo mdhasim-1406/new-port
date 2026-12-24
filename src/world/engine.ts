@@ -581,6 +581,8 @@ export function createWorld(
     if (disposed) return;
     await crossing.prepare(islands.map((island) => island.root), false, compile, warm);
     await crossing.prepare(machineRoots(), true, compile, warm);
+    await compile(giant.group);
+    if (!disposed) warm(giant.group);
   })());
 
   return {

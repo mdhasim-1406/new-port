@@ -184,6 +184,7 @@ export function createOrbit(scene: THREE.Scene, small: boolean) {
   group.add(rocks);
 
   return {
+    group,
     /** shot + ease is the position in the shot list; u is the same in chapters. */
     update(fade: number, camera: THREE.PerspectiveCamera, shot: number, ease: number, u: number, narrow: boolean, time: number, pixels: number) {
       group.visible = fade > 0;
