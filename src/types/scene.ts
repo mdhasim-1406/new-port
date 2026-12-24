@@ -1,1 +1,1 @@
-export type { ProjectId } from './sanctuary';
+export type ProjectId = 'aircast' | 'fraudshield' | 'helpdesk' | 'kreatiq' | 'aegis';

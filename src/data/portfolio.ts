@@ -65,7 +65,7 @@ export const PROFILE = {
   linkedinUrl: 'https://linkedin.com/in/mohamed-hasim014062005',
   resumeUrl: '/Mohamed_Hasim_Resume.pdf',
   location: 'Chennai, India',
-  colophon: 'Mohamed Hasim H — Built with Blender 5.2 LTS, Meshopt, React Three Fiber & GSAP.',
+  colophon: 'Mohamed Hasim H — Modelled in Blender and Sculta, rendered with three.js.',
 } as const;
 
 export const PROOF_METRICS: ProofMetric[] = [
@@ -78,8 +78,8 @@ export const PROOF_METRICS: ProofMetric[] = [
     label: 'Daily CAMS records modeled across 5 Indian cities',
   },
   {
-    value: '92%',
-    label: 'Top-k RAG retrieval accuracy in < 2s latency',
+    value: '5',
+    label: 'Cities with their own forecast model',
   },
   {
     value: 'Live CI',
@@ -113,8 +113,8 @@ export const CAPABILITIES: CapabilityPillar[] = [
     index: '04',
     title: 'Interactive 3D web systems',
     description:
-      'Scroll-choreographed WebGL scenes engineered with Blender 5.2, Meshopt compression, React Three Fiber, and reduced-motion discipline.',
-    tools: ['Three.js', 'React Three Fiber', 'GSAP', 'Lenis', 'Blender'],
+      'Scroll-driven WebGL worlds modelled in Blender, compressed with Meshopt and rendered with three.js, with reduced-motion discipline.',
+    tools: ['Three.js', 'GLSL', 'Blender', 'Sculta'],
   },
 ];
 
@@ -190,24 +190,25 @@ export const PROJECTS: PortfolioProject[] = [
     id: 'fraudshield',
     index: '02',
     title: 'FraudShield AI',
-    subtitle: '1st Place (220 finalists) · IBM Naan Mudhalvan Hackathon',
+    subtitle: 'Hackathon winner, since rebuilt as an explainable review workbench',
     summary:
-      'Hybrid FinBERT + RAG fraud triage engine built in 24 hours, ranking first out of 220 finalist teams from more than 4,000 participants.',
+      'A local, observe-only workbench for transaction risk. It scores an event, shows which earlier activity mattered and recommends an action. It never moves money.',
     problem:
-      'Rule-only transaction filters miss nuanced narrative fraud signals, while ungrounded LLM checks hallucinate or exceed real-time latency budgets.',
+      'When analysts can review only a small share of transactions, the model has to find more fraud without growing their queue, and say why it flagged each one.',
     architecture: [
-      'Led a five-member engineering team from architecture design to live working demo within a strict 24-hour hackathon window.',
-      'Combined FinBERT embeddings with FAISS retrieval over 16,000 historical fraud cases and DeepSeek V3.1 structured reasoning.',
-      'Built an asynchronous FastAPI service with strict Pydantic schema validation supporting up to 50 concurrent transactions.',
+      'A YAML rule engine with a restricted expression parser sits beside the models.',
+      'Point-in-time velocity features feed an Isolation Forest and LightGBM, explained with TreeSHAP.',
+      'Graph evidence over shared device, IP and merchant tokens raises shadow alerts.',
+      'A background investigation report retrieves similar prior cases with FAISS.',
+      'Served by FastAPI with Pydantic schemas, with a Gradio analyst console.',
     ],
     metrics: [
-      '1st place of 220 finalists (4,000+ participants)',
-      '~92% top-k retrieval accuracy across 16K cases',
-      '< 2s response latency · 50 concurrent transactions',
+      '1st place of 220 finalists, IBM Naan Mudhalvan (original build)',
+      'Explainable scores: rules, behaviour and graph evidence',
+      'Benchmarked on synthetic data only, stated as such',
     ],
-    stack: ['FastAPI', 'FinBERT', 'DeepSeek V3.1', 'FAISS', 'Pydantic', 'Gradio'],
-    links: [],
-    repoStatus: 'Private hackathon repository — architecture walkthrough available on request',
+    stack: ['Python', 'FastAPI', 'Pydantic', 'LightGBM', 'scikit-learn', 'FAISS', 'Gradio'],
+    links: [{ label: 'Source on GitHub', href: 'https://github.com/mdhasim-1406/Fraud-shield-AI' }],
   },
   {
     id: 'helpdesk',
@@ -233,8 +234,27 @@ export const PROJECTS: PortfolioProject[] = [
     repoStatus: 'Private internship repository — architecture walkthrough available on request',
   },
   {
-    id: 'aegis',
+    id: 'kreatiq',
     index: '04',
+    title: 'KREAT-IQ',
+    subtitle: 'A personal agent harness, in active development',
+    summary:
+      'A command-line and web harness that runs a coding agent inside a project folder, with tools, reusable skills, memory and a headless mode for scripts.',
+    problem: 'An agent is only useful if you can point it at real work, see every tool call it makes and keep what it learned.',
+    architecture: [
+      'An agent loop with workspace-scoped tools, skills and memory, and an execution policy.',
+      'A headless run command with text, JSON and streaming output for scripts and CI.',
+      'A web dashboard and server, plus an Agent Client Protocol mode for editors.',
+      'Works with hosted OpenAI-compatible endpoints and local models. Some parts are adapted from the MIT-licensed Hermes Agent by Nous Research.',
+    ],
+    metrics: ['Wrote this world’s soundscape: turn the sound on', 'Headless, terminal and web interfaces', 'Skills and memory that persist between sessions'],
+    stack: ['Python', 'LLM Agents', 'Ollama', 'OpenAI-compatible APIs'],
+    links: [],
+    repoStatus: 'Private repository, walkthrough available on request',
+  },
+  {
+    id: 'aegis',
+    index: '05',
     title: 'AEGIS',
     subtitle: 'Reliability layer for open-source agent harnesses',
     summary:

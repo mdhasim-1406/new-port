@@ -14,7 +14,8 @@
 ## Featured Projects
 
 - [AirCast](https://github.com/mdhasim-1406/aircast): Calibrated PM2.5 forecasting across five Indian cities using LightGBM quantile regression and conformal prediction intervals across 7,095 daily CAMS records, backed by MLflow, Pandera, GitHub Actions CI, and a live Streamlit demo (`https://aircast-bo3nb8aaby9zrygipewbrn.streamlit.app/`).
-- FraudShield AI: 1st Place out of 220 finalist teams (4,000+ participants) at the IBM Naan Mudhalvan Hackathon — hybrid FinBERT + FAISS RAG + DeepSeek V3.1 asynchronous FastAPI fraud triage service achieving ~92% top-k retrieval accuracy across 16,000 cases in < 2s latency for up to 50 concurrent transactions.
+- FraudShield AI: A local, observe-only fraud review workbench: rules, LightGBM and Isolation Forest scoring with TreeSHAP, graph evidence and FAISS case retrieval behind FastAPI, with a Gradio console. The original build placed 1st of 220 finalist teams at the IBM Naan Mudhalvan Hackathon.
+- KREAT-IQ: a personal agent harness in active development, with terminal, headless and web interfaces, reusable skills and memory.
 - HelpDesk Pro: Solo 3-day Backend Engineering Internship build at Adroit Technologies — Node.js, Express, PostgreSQL, Prisma ORM ticketing API with 4-role RBAC, JWT refresh-token rotation, rate limiting, and 9 Jest/Supertest integration tests.
 - AEGIS: Active final-year research (2026–2027) building a reliability layer with deterministic context budgets, policy-gated tool execution, state retention, and failure-recovery evaluation harnesses for open-source small language models (`Ollama`, `Python`).
 
@@ -23,4 +24,4 @@
 - LLM retrieval & agents: Retrieval-augmented generation with FAISS, deterministic tool calling, multi-agent orchestration, and schema-validated structured outputs (`LangChain`, `Hugging Face`, `FAISS`, `OpenAI`, `Ollama`).
 - Machine learning & forecasting: Time-series forecasting with LightGBM, quantile regression, and conformal calibration backed by MLflow experiment tracking (`LightGBM`, `scikit-learn`, `PyTorch`, `Pandas`, `MLflow`).
 - Full-stack delivery: End-to-end relational schema design, RBAC authentication, automated integration testing, and containerized deployment (`FastAPI`, `Node.js`, `PostgreSQL`, `Prisma`, `Redis`, `React`, `Docker`).
-- Interactive 3D web systems: Scroll-choreographed WebGL scenes engineered with Blender 5.2, Meshopt compression, React Three Fiber, GSAP, Lenis, and reduced-motion accessibility.
+- Interactive 3D web systems: Scroll-driven WebGL worlds modelled in Blender and Sculta, compressed with Meshopt and rendered with three.js.

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mohamed Hasim - AI Engineer - Resume</title>
+<style>
+  @page { size: Letter; margin: 0; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root { --size: 10pt; --gap: 1; }
+  body { width: 8.5in; height: 11in; padding: 0.46in 0.55in; font: var(--size)/1.34 Carlito, Calibri, Lato, "Liberation Sans", sans-serif; color: #111; font-variant-ligatures: none; }
+  main { display: flex; flex-direction: column; }
+  h1 { font-size: 2.3em; letter-spacing: 0.04em; text-align: center; line-height: 1.1; }
+  .role { text-align: center; font-size: 1.12em; color: #1f3a5f; font-weight: 700; margin-top: 0.15em; }
+  .contact { text-align: center; margin-top: 0.25em; }
+  a { color: inherit; text-decoration: none; }
+  h2 { font-size: 1.08em; letter-spacing: 0.08em; text-transform: uppercase; color: #1f3a5f; border-bottom: 1px solid #1f3a5f; margin: calc(var(--gap) * 0.78em) 0 calc(var(--gap) * 0.34em); padding-bottom: 0.1em; }
+  h3 { font-size: 1em; display: flex; justify-content: space-between; gap: 1em; margin-top: calc(var(--gap) * 0.42em); }
+  h3 span { font-weight: 400; white-space: nowrap; }
+  h2 + h3 { margin-top: 0; }
+  .stack { font-style: italic; color: #333; }
+  ul { padding-left: 1.15em; }
+  li { margin-top: calc(var(--gap) * 0.1em); }
+  .skills p { margin-top: calc(var(--gap) * 0.1em); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>MOHAMED HASIM H</h1>
+    <p class="role">AI Engineer: LLM Agents, Retrieval and Machine Learning Systems</p>
+    <p class="contact">Chennai, India &nbsp;|&nbsp; <a href="tel:+918608390360">+91 86083 90360</a> &nbsp;|&nbsp; <a href="mailto:mohamedhasim220@gmail.com">mohamedhasim220@gmail.com</a></p>
+    <p class="contact"><a href="https://md-hasim-here.me">md-hasim-here.me</a> &nbsp;|&nbsp; <a href="https://github.com/mdhasim-1406">github.com/mdhasim-1406</a> &nbsp;|&nbsp; <a href="https://linkedin.com/in/mohamed-hasim014062005">linkedin.com/in/mohamed-hasim014062005</a></p>
+  </header>
+
+  <h2>Summary</h2>
+  <p>AI engineer who ships the whole stack: LLM agents, retrieval-augmented generation and calibrated machine learning behind tested FastAPI and Node.js services. Winner of the IBM Naan Mudhalvan Hackathon (1st of 220 finalists). B.Tech Information Technology, expected 2027.</p>
+
+  <h2>Skills</h2>
+  <div class="skills">
+    <p><b>AI and LLM:</b> LLM agents, tool calling, agent orchestration, LangGraph, LangChain, RAG, FAISS, BM25, embeddings, structured outputs, LLM evaluation, prompt engineering, Ollama, OpenAI-compatible APIs, Hugging Face Transformers</p>
+    <p><b>Machine learning:</b> Python, scikit-learn, LightGBM, PyTorch, Pandas, time-series forecasting, conformal prediction, quantile regression, anomaly detection, TreeSHAP, MLflow, Pandera</p>
+    <p><b>Backend and infrastructure:</b> FastAPI, Pydantic, Node.js, Express, REST APIs, PostgreSQL, Prisma, SQLAlchemy, SQLite, Redis, JWT, RBAC, Docker, Linux, GitHub Actions, Pytest, Jest, Git</p>
+  </div>
+
+  <h2>Experience</h2>
+  <h3>Backend Developer Intern, Adroit Technologies (Chennai) <span>Jan 2026 - Feb 2026</span></h3>
+  <ul>
+    <li>Delivered an internal helpdesk application solo in 3 days, owning requirements, stack choice, PostgreSQL schema, REST API design, testing, deployment and handover documentation.</li>
+    <li>Implemented four-role access control, JWT refresh-token rotation, rate limiting and input sanitization in Node.js, Express and Prisma.</li>
+    <li>Wrote 9 Jest and Supertest integration tests covering authentication, role permissions and input validation.</li>
+  </ul>
+
+  <h2>Projects</h2>
+  <h3>FraudShield AI: explainable fraud-review workbench <span><a href="https://github.com/mdhasim-1406/Fraud-shield-AI">github.com/mdhasim-1406/Fraud-shield-AI</a></span></h3>
+  <p class="stack">Python, FastAPI, LightGBM, Isolation Forest, TreeSHAP, FAISS, Gradio</p>
+  <ul>
+    <li>Led a 5-person team to 1st place of 220 finalists (4,000+ participants), shipping the original fraud detection system in 24 hours.</li>
+    <li>Rebuilt it around point-in-time behavioral features: found 2.7x more fraud than a transaction-only model at the same 2% review budget (564 vs 212 of 2,001, synthetic benchmark).</li>
+    <li>Combined a rule engine, behavioral scoring, graph evidence and retrieval of similar cases, with 100+ automated tests.</li>
+  </ul>
+
+  <h3>KREAT-IQ: personal agent harness (in active development) <span>Private repository</span></h3>
+  <p class="stack">Python, LLM agents, tool execution policies, persistent memory, Agent Client Protocol</p>
+  <ul>
+    <li>Building a coding agent with workspace-scoped tools, reusable skills, memory and execution policies, usable from terminal, headless scripts and web.</li>
+    <li>Supports hosted OpenAI-compatible endpoints and local models; extends components adapted from the MIT-licensed Hermes Agent.</li>
+  </ul>
+
+  <h3>AirCast: calibrated air-quality forecasting <span><a href="https://github.com/mdhasim-1406/aircast">github.com/mdhasim-1406/aircast</a></span></h3>
+  <p class="stack">LightGBM, scikit-learn, conformal prediction, MLflow, Pandera, FastAPI, Streamlit, GitHub Actions</p>
+  <ul>
+    <li>Built a PM2.5 forecasting pipeline on 7,095 daily records across 5 Indian cities with chronological splits, baseline comparisons and calibrated 80% prediction intervals.</li>
+    <li>Shipped a live Streamlit app and a FastAPI interface, with data-quality checks and versioned model artifacts.</li>
+  </ul>
+
+  <h3>Code Intelligence Agent: self-debugging code generation <span><a href="https://github.com/mdhasim-1406/code-intelligence-agent">github.com/mdhasim-1406/code-intelligence-agent</a></span></h3>
+  <p class="stack">Python, LangGraph, multi-provider LLM fallback, sandboxed execution</p>
+  <ul>
+    <li>Designed a bounded plan, generate, validate, debug state machine with syntax, lint and execution checks and a full audit trail per run.</li>
+  </ul>
+
+  <h2>Education</h2>
+  <h3>B.Tech, Information Technology, Aalim Muhammed Salegh College of Engineering (Chennai) <span>Expected 2027</span></h3>
+  <p>CGPA 8.21 / 10. Final-year research (AEGIS, in progress): a reliability layer for small language models in agent harnesses, covering context budgets, tool-execution policies, failure recovery and reproducible evaluation.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,15 @@
+Textures and skies from Poly Haven (https://polyhaven.com), CC0:
+  sandstone_blocks_05
+  sandstone_blocks_08
+  clay_roof_tiles_02
+  plastered_wall_04
+  rock_face_03
+  cobblestone_floor_08
+  weathered_brown_planks
+  mossy_rock
+  metal_plate_02
+  evening_road_01_puresky
+  belfast_sunset_puresky
+  qwantani_dusk_2_puresky
+Leaf photographs from ambientCG (https://ambientcg.com), CC0: LeafSet002.
+Models, clouds and foliage: made for this site with Blender and Sculta.

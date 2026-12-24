@@ -20,7 +20,6 @@
 
 - **4,000+ participants:** Ranked 1st of 220 finalists at the IBM Naan Mudhalvan Hackathon (FraudShield AI).
 - **7,095 daily records:** Daily CAMS-derived atmospheric records modeled across 5 Indian cities (AirCast).
-- **92% retrieval accuracy:** Top-k RAG retrieval accuracy across 16,000 historical cases in < 2s latency (FraudShield AI).
 - **Live CI:** AirCast deployed on Streamlit Community Cloud with GitHub Actions & Pandera automated data checks.
 
 ---
@@ -39,16 +38,16 @@
 - **Stack:** LightGBM, scikit-learn, Pandas, MLflow, Pandera, FastAPI, Streamlit, GitHub Actions
 - **Links:** Live Demo (`https://aircast-bo3nb8aaby9zrygipewbrn.streamlit.app/`) · Source on GitHub (`https://github.com/mdhasim-1406/aircast`)
 
-### 02. FraudShield AI — 1st Place (220 finalists) · IBM Naan Mudhalvan Hackathon
-- **Summary:** Hybrid FinBERT + RAG fraud triage engine built in 24 hours, ranking first out of 220 finalist teams from more than 4,000 participants.
-- **Problem Solved:** Rule-only transaction filters miss nuanced narrative fraud signals, while ungrounded LLM checks hallucinate or exceed real-time latency budgets.
-- **Architecture:**
-  1. Led a five-member engineering team from architecture design to live working demo within a strict 24-hour hackathon window.
-  2. Combined FinBERT embeddings with FAISS retrieval over 16,000 historical fraud cases and DeepSeek V3.1 structured reasoning.
-  3. Built an asynchronous FastAPI service with strict Pydantic schema validation supporting up to 50 concurrent transactions.
-- **Measured Outcomes:** 1st place of 220 finalists (4,000+ participants) · ~92% top-k retrieval accuracy across 16K cases · < 2s response latency · 50 concurrent transactions.
-- **Stack:** FastAPI, FinBERT, DeepSeek V3.1, FAISS, Pydantic, Gradio
-- **Repository Status:** Private hackathon repository — architecture walkthrough available on request.
+### FraudShield AI
+- **Summary:** A local, observe-only fraud review workbench: rules, LightGBM and Isolation Forest scoring with TreeSHAP, graph evidence and FAISS case retrieval behind FastAPI, with a Gradio console. The original build placed 1st of 220 finalist teams at the IBM Naan Mudhalvan Hackathon.
+- **Problem:** Analysts can review only a small share of transactions, so scoring has to find more fraud without growing the queue and say why.
+- **Measured Outcomes:** Benchmarked on synthetic data only; this does not validate live fraud prevention.
+- **Stack:** Python, FastAPI, Pydantic, LightGBM, scikit-learn, FAISS, Gradio
+- **Repository:** https://github.com/mdhasim-1406/Fraud-shield-AI
+
+### KREAT-IQ
+- **Summary:** a personal agent harness in active development, with terminal, headless and web interfaces, reusable skills and memory.
+- **Note:** Some parts are adapted from the MIT-licensed Hermes Agent by Nous Research. Private repository.
 
 ### 03. HelpDesk Pro — Solo internship build · Adroit Technologies
 - **Summary:** Internal ticketing and support API owned end-to-end—from relational schema and 4-role RBAC to integration tests—delivered in three days.
@@ -78,7 +77,7 @@
 1. **LLM retrieval & agents:** Retrieval-augmented generation with FAISS, deterministic tool calling, multi-agent orchestration, and schema-validated structured outputs. (`LangChain`, `Hugging Face`, `FAISS`, `OpenAI`, `Ollama`)
 2. **Machine learning & forecasting:** Time-series forecasting with LightGBM, quantile regression, and conformal calibration, backed by MLflow experiment tracking. (`LightGBM`, `scikit-learn`, `PyTorch`, `Pandas`, `MLflow`)
 3. **Full-stack delivery:** End-to-end ownership from relational schema design and RBAC authentication to automated integration tests and containerized deployment. (`FastAPI`, `Node.js`, `PostgreSQL`, `Prisma`, `Redis`, `React`, `Docker`)
-4. **Interactive 3D web systems:** Scroll-choreographed WebGL scenes engineered with Blender 5.2, Meshopt compression, React Three Fiber, and reduced-motion discipline. (`Three.js`, `React Three Fiber`, `GSAP`, `Lenis`, `Blender`)
+4. **Interactive 3D web systems:** Scroll-driven WebGL worlds modelled in Blender and Sculta, compressed with Meshopt and rendered with three.js.
 
 ---
 
