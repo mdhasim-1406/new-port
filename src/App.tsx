@@ -34,7 +34,7 @@ const START: WorldName = new URLSearchParams(location.search).get('world') === '
 const LANDING: Record<string, string> = { top: '0px', contact: '45%' };
 
 /** What the phone's expander reveals, by chapter. */
-const MORE: Record<string, string> = { craft: 'See the five', contact: 'At a glance' };
+const MORE: Record<string, string> = { aircast: 'Pick a city', craft: 'See the five', contact: 'At a glance' };
 
 function Chapter({ id, poster, active, onExplore, head, children }: { id: string; poster: string; active: string; onExplore?: (id: string) => void; head: ReactNode; children: ReactNode }) {
   const [more, setMore] = useState(false);
@@ -168,7 +168,7 @@ export function App() {
       .then(({ createWorld }) => {
         if (cancelled) return;
         const sections = [...document.querySelectorAll<HTMLElement>('[data-chapter]')];
-        worldRef.current = createWorld(canvas, sections, setLoaded, (speed) => soundRef.current?.setFlight(speed));
+        worldRef.current = createWorld(canvas, sections, setLoaded, (...motion) => soundRef.current?.follow(...motion));
         worldRef.current.setCity(cityRef.current);
         void worldRef.current.setWorld(START);
       })
@@ -182,7 +182,8 @@ export function App() {
       canvas.removeEventListener('webglcontextrestored', restored);
       worldRef.current?.dispose();
       worldRef.current = null;
-      soundRef.current?.stop();
+      soundRef.current?.dispose();
+      soundRef.current = null;
     };
   }, []);
 
@@ -245,7 +246,7 @@ export function App() {
     const next = !sound;
     setSound(next);
     soundRef.current ??= createAmbience();
-    if (next) void soundRef.current.start();
+    if (next) soundRef.current.start();
     else soundRef.current.stop();
   };
 

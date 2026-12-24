@@ -303,8 +303,7 @@ html.exploring { overflow: hidden; overscroll-behavior: none; touch-action: none
 }
 
 @media (max-width: 859px) {
-  .chapter:not([data-more]) :is(.card.data:not(:has(.explorer)), .principles, .glance, .note) { display: none; }
-  .chapter:has(.explorer) .more { display: none; }
+  .chapter:not([data-more]) :is(.card.data, .principles, .glance, .note) { display: none; }
   .chips { gap: 4px; }
   .chips button { padding: 0 9px; font-size: 10.5px; }
 }
@@ -389,8 +388,8 @@ html.cinema { overflow: hidden; }
   .kicker { margin-bottom: 4px; }
   .deck { max-width: none; padding: 10px 14px; border-radius: 14px; }
   .what { display: block; margin-bottom: 8px; font-size: 1rem; }
-  .chapter :is(.rail:not(:has(.explorer)), .summary, .note, .more, .skills, .enter) { display: none; }
-  .chapter:has(.explorer) :is(.foot, .what), .ch-contact .foot { display: none; }
+  .chapter :is(.rail, .summary, .note, .more, .skills, .enter) { display: none; }
+  .ch-contact .foot { display: none; }
   .bar nav { bottom: 0; }
   .passage { top: max(12px, env(safe-area-inset-top)); right: 236px; }
 }

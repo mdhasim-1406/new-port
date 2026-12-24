@@ -93,7 +93,7 @@ export function createWorld(
   canvas: HTMLCanvasElement,
   sections: HTMLElement[],
   onProgress: (loaded: number, total: number) => void,
-  onSpeed: (speed: number) => void,
+  onMotion: (speed: number, space: number, sift: number) => void,
 ): WorldHandle {
   const coarse = matchMedia('(pointer: coarse)').matches;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -359,13 +359,13 @@ export function createWorld(
     let birdsGone = space;
     gust = 0;
     if (event) {
-      t = event.t = Math.min(LENGTH, event.t + dt * (1.35 + 0.75 * smooth(event.t, 4.2, 5.4) * (1 - smooth(event.t, 8.4, 9.8)))); // loose dust passes quickest
+      t = event.t = Math.min(LENGTH, event.t + real * 1.4);
       const out = event.mode === 1;
-      space = out ? smooth(t, 3.8, 6.8) : 1 - smooth(t, 8.2, 13.6);
-      staged = smooth(t, 0, 2.2) * (1 - smooth(t, LENGTH - 2.4, LENGTH));
+      space = out ? smooth(t, 3.4, 10) : 1 - smooth(t, 4, 11.5);
+      staged = smooth(t, 0, 3) * (1 - smooth(t, LENGTH - 2.4, LENGTH));
       birdsGone = out ? smooth(t, 0.4, 3.4) : 1 - smooth(t, 12, LENGTH);
-      gust = out ? smooth(t, 0, 2) * (1 - smooth(t, 5, 7.5)) : smooth(t, 6, 9) * (1 - smooth(t, 11, 14)) * 0.6;
-      powered = out ? smooth(t, 14, 15.6) : 1 - smooth(t, 0.2, 2.6);
+      gust = out ? smooth(t, 0, 2) * (1 - smooth(t, 7.5, 9.5)) : smooth(t, 3, 6) * (1 - smooth(t, 11, 14)) * 0.6;
+      powered = out ? smooth(t, 13, 15) : 1 - smooth(t, 0.2, 2);
     }
     windTime += dt * (1 + gust * 3.5);
 
@@ -388,7 +388,7 @@ export function createWorld(
       dwell = 0;
     } else if (arrived) dwell += dt;
     pace += (Math.min(1, Math.abs(velocity) / 0.9) - pace) * (1 - Math.exp(-5 * dt));
-    onSpeed(Math.max(pace, gust));
+    onMotion(Math.max(pace, gust * 0.7), space, staged);
     root.toggleAttribute('data-flying', event !== null || (pace > 0.3 && exploring === null));
     free += ((exploring === null ? 0 : 1) - free) * (still ? 1 : 1 - Math.exp(-3.2 * dt));
 
@@ -402,7 +402,7 @@ export function createWorld(
     if (!touches.size) spin *= Math.exp(-0.9 * dt);
     const push = clamp(u - chapter, 0, 1);
     // Held shots stay alive: a slow arc and a dolly in as you keep scrolling.
-    const back = (narrow ? 1 + 0.45 * fit : 1 + 0.08 * fit) * (1.035 - push * 0.11 * fit) * (1 + staged * 0.12);
+    const back = (narrow ? 1 + 0.45 * fit : 1 + 0.08 * fit) * (1.035 - push * 0.11 * fit) * (1 + staged * 0.12) * (narrow && height < 720 ? 1.2 : 1);
     offset.subVectors(pos, look).multiplyScalar(back);
     offset.applyAxisAngle(UP, (spin + pointer.x * 0.035 + Math.sin(time * 0.11) * 0.025) * fit + Math.sin((t / LENGTH) * Math.PI) * 0.3);
     pos.copy(look).add(offset);
@@ -440,7 +440,7 @@ export function createWorld(
     // Shift the projection so the island sits beside the text (wide) or above the deck (narrow).
     const a = Math.min(SHOT_COUNT - 2, Math.floor(s));
     const f = clamp(s - a, 0, 1);
-    const shiftX = (n: number) => (narrow || n === 1 ? 0 : -width * lerp(0.215, 0.17, space) * (1 - staged));
+    const shiftX = (n: number) => (narrow || n === 1 ? 0 : -width * lerp(0.215, 0.2, space) * (1 - staged));
     const shiftY = (n: number) => {
       if (!narrow || n === 1) return 0;
       const deck = decks[shotPlace(n)] ?? height * 0.55;

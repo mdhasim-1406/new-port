@@ -18,14 +18,14 @@ const FRAMES: [number, Vec, Vec, number][] = [
 
 /** The same stops in World B, framed closer and from lower down, so the machines feel larger than you. */
 export const MACHINE_FRAMES: typeof FRAMES = [
-  [0, [5, 1.5, 36], [0, 3.2, 0], 1],
+  [0, [5, 1.5, 36], [0, 3.2, 0], 1.2],
   [0, [0, 4.8, 22], [0, 4.8, -8], 1.1], // on the axis, the next machine framed inside the ring
-  [1, [-11, 7.5, 25.5], [0, 3.6, 0], 1.45],
+  [1, [-11, 9.1, 25.5], [0, 5.2, 0], 1.45],
   [2, [14.5, 8.5, 23], [0, 3.6, 0], 1.45],
   [3, [2, 3.5, 31], [0, 3, 0], 1],
   [4, [-16, 1, 27], [0, 5, 0], 1],
   [5, [8, 13, 28], [0, 3, 0], 1],
-  [6, [-14, 7, 28], [0, 4, 0], 1],
+  [6, [-15.4, 7, 27.3], [-1.4, 4, -0.7], 1],
   [7, [8, 2, 33], [0, 5.6, 0], 1.6],
 ];
 
