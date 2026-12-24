@@ -17,7 +17,7 @@ const SURFACES = {
   metal: { tint: true, gain: 1.15, normal: 0.6 },
 } as const;
 
-function withRim<T extends THREE.MeshStandardMaterial>(material: T, rim: Rim): T {
+export function withRim<T extends THREE.MeshStandardMaterial>(material: T, rim: Rim): T {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.rimColor = rim;
     shader.fragmentShader = shader.fragmentShader

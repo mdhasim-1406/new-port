@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { createDirector, glide, SHOT_COUNT, shotFor, shotPlace } from './camera';
+import { createDirector, glide, MACHINE_FRAMES, SHOT_COUNT, shotFor, shotPlace } from './camera';
+import { createCrossing, LENGTH, SWAP } from './crossing';
 import { createLens } from './lens';
+import { createMachines } from './machines';
 import { createMats } from './materials';
 import { createNature, type NatureData } from './nature';
+import { createOrbit } from './orbit';
 import { PLACES, idle, type Nodes } from './places';
 import { createSky } from './sky';
 
@@ -15,13 +18,25 @@ export interface Spot {
   eye: [number, number, number];
 }
 
+export type WorldName = 'sky' | 'silicon';
+
 export interface WorldHandle {
+  /** Which world stands at the anchors. Machines load on first use. */
+  setWorld: (name: WorldName) => Promise<void>;
+  /** Load the other world and compile the crossing, so that one click is enough. */
+  prepare: (name: WorldName) => Promise<void>;
+  /** Take this world apart and build the other from it. `onTurn` fires once the page text has faded, before anything moves. */
+  cross: (to: WorldName, skip: AbortSignal, onTurn: () => void) => Promise<void>;
   setCity: (index: number) => void;
   /** Free-look around one island; returns its points of interest. null goes back to the route. */
   explore: (index: number | null) => Spot[];
   goSpot: (index: number | null) => void;
   dispose: () => void;
 }
+
+// Unpack models off the main thread, so loading does not freeze the page.
+const { useWorkers: startWorkers } = MeshoptDecoder;
+startWorkers?.(2);
 
 const clamp = THREE.MathUtils.clamp;
 const smooth = THREE.MathUtils.smoothstep;
@@ -43,7 +58,10 @@ function createBirds(scene: THREE.Scene) {
   const body = new THREE.Object3D();
   const flap = new THREE.Matrix4();
   const out = new THREE.Matrix4();
-  return (time: number, centre: THREE.Vector3) => {
+  /** gone: 0 circling, 1 out of sight */
+  return (time: number, centre: THREE.Vector3, gone: number) => {
+    wings.forEach((m) => (m.visible = gone < 1));
+    if (gone >= 1) return;
     for (let i = 0; i < count; i++) {
       const a = time * 0.07 + i * 0.09;
       body.position.set(
@@ -51,6 +69,8 @@ function createBirds(scene: THREE.Scene) {
         centre.y + 12 + Math.sin(i * 2.3) * 2 + Math.sin(time * 0.5 + i) * 0.5,
         centre.z + Math.sin(a) * 18 + Math.cos(i * 1.7) * 3,
       );
+      body.position.x += gone * gone * (90 + (i % 5) * 16);
+      body.position.y += gone * (4 + (i % 4) * 4);
       body.rotation.set(0, -a, 0);
       body.scale.setScalar(0.5);
       body.updateMatrix();
@@ -85,6 +105,10 @@ export function createWorld(
   // Integrated and older mobile chips cannot fill this scene at full detail and stay smooth.
   const weak = /Intel(?!.*Arc)|SwiftShader|llvmpipe|Mali-[GT][1-6]\d\b|Adreno \(TM\) [1-5]\d\d/.test(gpu);
   let dpr = Math.min(devicePixelRatio, weak ? 1 : 1.5);
+  /** Highest resolution this device has not yet failed to keep smooth. */
+  let ceiling = dpr;
+  // Reading shader logs makes the page wait for the GPU, so only do it while developing.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -109,6 +133,17 @@ export function createWorld(
   const lantern = new THREE.PointLight('#ffa640', 0, 34, 1.6);
   scene.add(lantern);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const station = createMachines(scene, renderer, loader);
+  const giant = createOrbit(scene, small);
+  const crossing = createCrossing(scene, small);
+  let silicon = false;
+  /** The crossing being played. `from` and `to` are 0 for sky, 1 for silicon. */
+  let event: { mode: 1 | 2; t: number; done: () => void } | null = null;
+  let gust = 0;
+  let windTime = 0;
+  let powered = 1;
+  let stationLoad: Promise<void> | null = null;
+  let islandLoad: Promise<void> | null = null;
   const islands = PLACES.map((place) => {
     const group = new THREE.Group();
     group.position.set(...place.at);
@@ -123,7 +158,26 @@ export function createWorld(
   let shadowFor = -1;
   let shadowNight = 0;
 
-  void (async () => {
+  /** Draw a new model once into a single pixel, so its buffers reach the GPU now and not in the middle of a flight. */
+  const warm = (group: THREE.Object3D) => {
+    const { visible } = group;
+    const culled: THREE.Object3D[] = [];
+    group.traverse((o) => {
+      if (o.frustumCulled) culled.push(o);
+      o.frustumCulled = false;
+    });
+    group.visible = true;
+    lens.target.scissor.set(0, 0, 1, 1);
+    lens.target.scissorTest = true;
+    renderer.setRenderTarget(lens.target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    lens.target.scissorTest = false;
+    group.visible = visible;
+    culled.forEach((o) => (o.frustumCulled = true));
+  };
+
+  const loadIslands = () => (islandLoad ??= (async () => {
     let done = 0;
     await Promise.all([surfaces.ready, sky.ready]);
     if (disposed) return;
@@ -163,14 +217,16 @@ export function createWorld(
         renderer.setRenderTarget(null);
         await compiled;
         if (disposed) return;
+        warm(island.root);
         shadowFor = -1;
       } catch (error) {
         console.error(`island ${place.glb} failed`, error);
         sections[i]?.classList.add('model-failed');
       }
-      onProgress(++done, PLACES.length);
+      done += 1;
+      if (!silicon) onProgress(done, PLACES.length);
     }
-  })();
+  })());
 
   let width = 1;
   let height = 1;
@@ -262,9 +318,12 @@ export function createWorld(
   };
 
   const director = createDirector();
+  const machineDirector = createDirector(MACHINE_FRAMES);
   const pos = new THREE.Vector3();
   const look = new THREE.Vector3();
   const offset = new THREE.Vector3();
+  const otherPos = new THREE.Vector3();
+  const otherLook = new THREE.Vector3();
   const freePos = new THREE.Vector3();
   const centre = new THREE.Vector3();
   const startU = readU();
@@ -282,6 +341,8 @@ export function createWorld(
   let last = performance.now();
   let frames = 0;
   let windowStart = last;
+  let steady = 0;
+  let failed = 0;
   const shown: boolean[] = [];
 
   renderer.setAnimationLoop((now) => {
@@ -289,6 +350,22 @@ export function createWorld(
     last = now;
     const still = reduced.matches;
     if (!still) time += dt;
+    let t = 0;
+    /** How much of each world is here: 0 is all sky, 1 is all silicon. */
+    let space = silicon ? 1 : 0;
+    let staged = 0;
+    let birdsGone = space;
+    gust = 0;
+    if (event) {
+      t = event.t = Math.min(LENGTH, event.t + dt);
+      const out = event.mode === 1;
+      space = out ? smooth(t, 3.8, 6.8) : 1 - smooth(t, 8.2, 13.6);
+      staged = smooth(t, 0, 2.2) * (1 - smooth(t, LENGTH - 2.4, LENGTH));
+      birdsGone = out ? smooth(t, 0.4, 3.4) : 1 - smooth(t, 12, LENGTH);
+      gust = out ? smooth(t, 0, 2) * (1 - smooth(t, 5, 7.5)) : smooth(t, 6, 9) * (1 - smooth(t, 11, 14)) * 0.6;
+      powered = out ? smooth(t, 14, 15.6) : 1 - smooth(t, 0.2, 2.6);
+    }
+    windTime += dt * (1 + gust * 3.5);
 
     const raw = readU();
     const chapter = clamp(Math.floor(raw), 0, sections.length - 1);
@@ -309,18 +386,23 @@ export function createWorld(
       dwell = 0;
     } else if (arrived) dwell += dt;
     pace += (Math.min(1, Math.abs(velocity) / 0.9) - pace) * (1 - Math.exp(-5 * dt));
-    onSpeed(pace);
-    root.toggleAttribute('data-flying', pace > 0.3 && exploring === null);
+    onSpeed(Math.max(pace, gust));
+    root.toggleAttribute('data-flying', event !== null || (pace > 0.3 && exploring === null));
     free += ((exploring === null ? 0 : 1) - free) * (still ? 1 : 1 - Math.exp(-3.2 * dt));
 
     // ---------- the route camera ----------
-    const fit = director.sample(s, pos, look);
+    let fit = (space < 1 ? director : machineDirector).sample(s, pos, look);
+    if (space > 0 && space < 1) {
+      fit = lerp(fit, machineDirector.sample(s, otherPos, otherLook), space);
+      pos.lerp(otherPos, space);
+      look.lerp(otherLook, space);
+    }
     if (!touches.size) spin *= Math.exp(-0.9 * dt);
     const push = clamp(u - chapter, 0, 1);
     // Held shots stay alive: a slow arc and a dolly in as you keep scrolling.
-    const back = (narrow ? 1 + 0.45 * fit : 1 + 0.08 * fit) * (1.035 - push * 0.11 * fit);
+    const back = (narrow ? 1 + 0.45 * fit : 1 + 0.08 * fit) * (1.035 - push * 0.11 * fit) * (1 + staged * 0.12);
     offset.subVectors(pos, look).multiplyScalar(back);
-    offset.applyAxisAngle(UP, (spin + pointer.x * 0.035 + Math.sin(time * 0.11) * 0.025) * fit);
+    offset.applyAxisAngle(UP, (spin + pointer.x * 0.035 + Math.sin(time * 0.11) * 0.025) * fit + Math.sin((t / LENGTH) * Math.PI) * 0.3);
     pos.copy(look).add(offset);
     pos.y += -pointer.y * 0.7 * fit + Math.sin(time * 0.33) * 0.1;
 
@@ -342,8 +424,9 @@ export function createWorld(
     // Haze starts just behind the subject, so neighbouring islands read as distance.
     const reach = pos.distanceTo(look);
     const fog = scene.fog as THREE.Fog;
-    fog.near = reach + 16;
-    fog.far = reach + 110;
+    // Space has no haze: distance only dims what is several machines away.
+    fog.near = reach + lerp(16, 60, space);
+    fog.far = reach + lerp(110, 190, space);
     // Bank into turns during flights.
     const yaw = Math.atan2(pos.x - look.x, pos.z - look.z);
     const turn = Math.atan2(Math.sin(yaw - lastYaw), Math.cos(yaw - lastYaw)) / Math.max(dt, 0.001);
@@ -355,21 +438,21 @@ export function createWorld(
     // Shift the projection so the island sits beside the text (wide) or above the deck (narrow).
     const a = Math.min(SHOT_COUNT - 2, Math.floor(s));
     const f = clamp(s - a, 0, 1);
-    const shiftX = (n: number) => (narrow || n === 1 ? 0 : -width * 0.215);
+    const shiftX = (n: number) => (narrow || n === 1 ? 0 : -width * lerp(0.215, 0.17, space) * (1 - staged));
     const shiftY = (n: number) => {
       if (!narrow || n === 1) return 0;
       const deck = decks[shotPlace(n)] ?? height * 0.55;
-      return height / 2 - (58 + (deck - 58) * 0.56);
+      return (height / 2 - (58 + (deck - 58) * 0.56)) * (1 - staged);
     };
     const ease = smooth(f, 0, 1);
     const offX = lerp(lerp(shiftX(a), shiftX(a + 1), ease), 0, blend);
     const offY = lerp(lerp(shiftY(a), shiftY(a + 1), ease), narrow ? height * 0.09 : 0, blend);
     camera.setViewOffset(width, height, offX, offY, width, height);
-    canvas.dataset.cam = [...camera.position.toArray(), offX, offY].map((v) => v.toFixed(2)).join(',');
+    if (import.meta.env.DEV) canvas.dataset.cam = [...camera.position.toArray(), offX, offY].map((v) => v.toFixed(2)).join(',');
 
     // ---------- text arrives after the camera does ----------
     sections.forEach((section, i) => {
-      const on = exploring === null && i === chapter && (i === 0 ? shot === 0 : true) && Math.abs(s - shot) < 0.28;
+      const on = exploring === null && !event && i === chapter && (i === 0 ? shot === 0 : true) && Math.abs(s - shot) < 0.28;
       if (on === shown[i]) return;
       shown[i] = on;
       section.toggleAttribute('data-off', !on);
@@ -380,31 +463,47 @@ export function createWorld(
     const to = shotPlace(a + 1);
     const near = exploring ?? (f < 0.5 ? from : to);
     islands.forEach((island, i) => {
-      island.root.visible = i === exploring || (i >= from && i <= (weak ? Math.max(to, from + 1) : to + 1));
-      if (!island.root.visible || !island.update) return;
+      const inView = i === exploring || (i >= from && i <= (weak ? Math.max(to, from + 1) : to + 1));
+      const machine = station.machines[i];
+      const land = event ? (event.mode === 1 ? t < SWAP.gone[1] : t > SWAP.born[2]) : !silicon;
+      const metal = event ? (event.mode === 1 ? t > SWAP.born[1] : t < SWAP.gone[2]) : silicon;
+      island.root.visible = inView && land;
+      if (machine) machine.root.visible = inView && metal;
+      // Mechanisms hold still while the grains know where every surface is.
+      if (event || !inView || !(silicon ? machine : island.update)) return;
       // Mechanisms play once you land, and scrolling can push them further.
       let goal = clamp(u - i, 0, 1);
       if (i === 0) goal = clamp(s, 0, 1) * 0.6;
       else if (exploring === i) goal = 0.75;
       else if (i === chapter && arrived) goal = Math.max(goal, Math.min(0.78, dwell / 4.5));
       island.p += (goal - island.p) * (1 - Math.exp(-2.6 * dt));
+      if (silicon) return station.update(i, time, island.p, city);
       idle(island.nodes, time);
-      island.update({ p: island.p, time, city });
+      island.update?.({ p: island.p, time, city });
     });
 
+    sky.setSpace(space);
+    if (event) {
+      station.power(powered);
+      crossing.set(t, height * dpr, station.lights);
+    }
     const night = sky.update(lerp(shotPlace(a), shotPlace(a + 1), ease), time, camera);
+    giant.update(smooth(space, 0.55, 1), camera, a, ease, lerp(from, to, ease), narrow, time, height * dpr);
     rim.value.copy(sky.sun.color);
-    nature.update(time, night);
-    surfaces.update(time);
+    if (space < 1) {
+      nature.update(windTime, night);
+      surfaces.update(time);
+    }
     centre.lerpVectors(anchors[from], anchors[to], ease);
     if (exploring !== null) centre.copy(anchors[exploring]);
     lantern.position.set(centre.x, centre.y + 7, centre.z + 8);
-    lantern.intensity = 14 + night * 90;
-    birds(time, centre);
+    lantern.intensity = (1 - space) * (14 + night * 90);
+    birds(time, centre, birdsGone);
     sky.sun.target.position.copy(anchors[near]);
     sky.sun.position.copy(anchors[near]).addScaledVector(sky.sunDir, 45);
-    if (shadowFor !== near || Math.abs(night - shadowNight) > 0.04) {
-      shadowFor = near;
+    const stage = near + (event && t > SWAP.gone[event.mode] ? 100 : 0);
+    if (shadowFor !== stage || Math.abs(night - shadowNight) > 0.04) {
+      shadowFor = stage;
       shadowNight = night;
       renderer.shadowMap.needsUpdate = true;
     }
@@ -414,13 +513,37 @@ export function createWorld(
     lens.uniforms.focus.value = clamp(0.5 + offY / height, 0.3, 0.75);
     lens.uniforms.soft.value = 1 - blend * 0.6;
     lens.render(scene, camera);
-    canvas.dataset.ready = String(islands.filter((island) => island.update).length);
+    if (event && t >= LENGTH) {
+      const { done } = event;
+      silicon = event.mode === 1;
+      event = null;
+      crossing.end();
+      station.power(1);
+      shadowFor = -1;
+      done();
+    }
+    const count = String((silicon ? station.machines.filter(Boolean) : islands.filter((island) => island.update)).length);
+    if (canvas.dataset.ready !== count) canvas.dataset.ready = count;
 
+    // Trade resolution for smoothness. Loading stutter and background tabs say nothing about the GPU, so they are
+    // not judged, and a lower resolution is only kept if the higher one has been tried and was too slow.
     frames += 1;
-    if (now - windowStart > 2500) {
-      // Trade resolution for smoothness, but never below a readable floor.
-      if (frames / ((now - windowStart) / 1000) < 50 && dpr > 0.75) {
+    const span = now - windowStart;
+    if (event || Number(count) < PLACES.length || span > 4000) {
+      frames = 0;
+      windowStart = now;
+    } else if (span > 2000) {
+      const fps = (frames * 1000) / span;
+      steady = fps > 56 ? steady + 1 : 0;
+      if (fps < 50 && dpr > 0.75) {
+        // The first drop may be a passing hiccup, so that level gets one more try.
+        if (failed === dpr) ceiling = Math.max(0.75, dpr - 0.15);
+        failed = dpr;
         dpr = Math.max(0.75, dpr - 0.15);
+        resize();
+      } else if (steady > 2 && dpr < ceiling && pace < 0.05) {
+        dpr = Math.min(ceiling, dpr + 0.15);
+        steady = 0;
         resize();
       }
       frames = 0;
@@ -428,7 +551,79 @@ export function createWorld(
     }
   });
 
+  const compile = (o: THREE.Object3D) => {
+    renderer.setRenderTarget(lens.target);
+    const compiled = renderer.compileAsync(o, camera, scene);
+    renderer.setRenderTarget(null);
+    return compiled;
+  };
+  const loadStation = () => (stationLoad ??= (async () => {
+    for (let i = 0; i < station.count; i++) {
+      try {
+        const { root: group } = await station.load(i);
+        if (disposed) return;
+        await compile(group);
+        if (disposed) return;
+        warm(group);
+        shadowFor = -1;
+      } catch (error) {
+        console.error(`machine ${i} failed`, error);
+        if (silicon) sections[i]?.classList.add('model-failed');
+      }
+      if (silicon) onProgress(i + 1, station.count);
+    }
+  })());
+  const machineRoots = () => station.machines.flatMap((m) => (m ? [m.root] : []));
+  let ready: Promise<void> | null = null;
+  const prepare = () => (ready ??= (async () => {
+    await loadStation();
+    await loadIslands();
+    if (disposed) return;
+    await crossing.prepare(islands.map((island) => island.root), false, compile, warm);
+    await crossing.prepare(machineRoots(), true, compile, warm);
+  })());
+
   return {
+    setWorld(name) {
+      silicon = name === 'silicon';
+      shadowFor = -1;
+      return silicon ? loadStation() : loadIslands();
+    },
+    prepare,
+    async cross(to, skip, onTurn) {
+      if (event || (to === 'silicon') === silicon) return;
+      await prepare();
+      if (disposed) return;
+      const i = shotPlace(shotFor(clamp(Math.floor(readU()), 0, sections.length - 1), readU() % 1));
+      const land = islands[i];
+      const machine = station.machines[i];
+      // Reduced motion, a missing model or an early skip: a plain cut.
+      if (reduced.matches || skip.aborted || !machine || !land.update) {
+        silicon = to === 'silicon';
+        shadowFor = -1;
+        onTurn();
+        return;
+      }
+      // The page changes its letters now, while the picture is still at rest.
+      await new Promise((r) => setTimeout(r, 650));
+      onTurn();
+      await new Promise((r) => setTimeout(r, 120));
+      if (disposed) return;
+      // Both models take the same pose they will have at the end, so nothing jumps.
+      station.update(i, time, land.p, city);
+      idle(land.nodes, time);
+      land.update({ p: land.p, time, city });
+      const mode = to === 'silicon' ? 1 : 2;
+      const roots = islands.map((island) => island.root);
+      await crossing.begin(mode, mode === 1 ? land.root : machine.root, mode === 1 ? machine.root : land.root, roots, machineRoots());
+      if (disposed) return;
+      await new Promise<void>((done) => {
+        event = { mode, t: 0, done };
+        const finish = () => event && (event.t = LENGTH);
+        if (skip.aborted) finish();
+        else skip.addEventListener('abort', finish, { once: true });
+      });
+    },
     setCity(index) {
       city = index;
     },
@@ -474,6 +669,9 @@ export function createWorld(
         }
       });
       surfaces.dispose();
+      station.dispose();
+      crossing.dispose();
+      giant.dispose();
       nature.dispose();
       sky.dispose();
       lens.dispose();

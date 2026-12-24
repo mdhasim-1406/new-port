@@ -17,6 +17,12 @@ const LIGHT = new THREE.Vector3(-0.66, 0.5, 0.56).normalize();
 const bearing = (v: number[]) => Math.atan2(v[2], v[0]);
 const TURN = bearing(suns.day) - Math.atan2(LIGHT.z, LIGHT.x);
 
+const BAND = new THREE.Vector3(0.35, 0.86, -0.36).normalize();
+/** Light in space: one hard, almost white key and nearly no fill. */
+const KEY = new THREE.Color('#fff0dc');
+const VOID = new THREE.Color('#07090c');
+const DEEP = new THREE.Color(0.0035, 0.0045, 0.006);
+
 export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, anchors: THREE.Vector3[], small: boolean) {
   const loader = new THREE.TextureLoader();
   const photo = (name: string) => {
@@ -34,6 +40,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, anc
     weights: { value: new THREE.Vector3(1, 0, 0) },
     fogColor: { value: new THREE.Color() },
     turn: { value: TURN / (Math.PI * 2) },
+    space: { value: 0 },
   };
 
   const dome = new THREE.Mesh(
@@ -46,13 +53,16 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, anc
       vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       // Back to linear light, so the lens grades the sky with the rest of the scene.
       fragmentShader: `
-        uniform sampler2D day, dusk, night; uniform vec3 weights, fogColor; uniform float turn; varying vec3 vDir;
+        uniform sampler2D day, dusk, night; uniform vec3 weights, fogColor; uniform float turn, space; varying vec3 vDir;
         void main(){
           vec3 d = normalize(vDir);
           vec2 uv = vec2(atan(d.z, d.x) * 0.15915494 + 0.5 + turn, asin(clamp(d.y * 0.92 + 0.07, -1.0, 1.0)) * 0.31830989 + 0.5);
           vec3 col = texture2D(day, uv).rgb * weights.x + texture2D(dusk, uv).rgb * weights.y + texture2D(night, uv).rgb * weights.z;
           col = pow(col, vec3(2.2)) * vec3(1.16, 1.02, 0.9);
-          col = mix(col, fogColor, smoothstep(0.1, -0.08, d.y));
+          // night comes down from the top; dawn comes up from the horizon
+          float dark = clamp(space * 1.6 - 0.6 * (1.0 - clamp(d.y, 0.0, 1.0)), 0.0, 1.0);
+          col = mix(col, fogColor, smoothstep(0.1, -0.08, d.y) * (1.0 - space));
+          col = mix(col, vec3(0.0035, 0.0045, 0.006), dark);
           gl_FragColor = vec4(col, 1.0);
         }`,
     }),
@@ -60,6 +70,36 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, anc
   dome.renderOrder = -10;
   dome.frustumCulled = false;
   scene.add(dome);
+
+  // Real points rather than a texture, so stars stay sharp at any size.
+  const starCount = small ? 1800 : 3600;
+  const starAt = new Float32Array(starCount * 3);
+  const starLook = new Float32Array(starCount * 2);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < starCount; i++) {
+    v.randomDirection();
+    // a third of them gather in one loose band, so the sky has a direction
+    if (i % 3 === 0) v.addScaledVector(BAND, -v.dot(BAND) * 0.86).normalize();
+    v.multiplyScalar(390).toArray(starAt, i * 3);
+    const bright = Math.random() ** 9;
+    starLook.set([1.1 + bright * 2.2, 0.16 + bright * 1.5], i * 2);
+  }
+  const starGeometry = new THREE.BufferGeometry();
+  starGeometry.setAttribute('position', new THREE.BufferAttribute(starAt, 3));
+  starGeometry.setAttribute('look', new THREE.BufferAttribute(starLook, 2));
+  const stars = new THREE.Points(
+    starGeometry,
+    new THREE.ShaderMaterial({
+      uniforms: { space: uniforms.space, px: { value: renderer.getPixelRatio() } },
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `attribute vec2 look; uniform float px; varying float vB; void main(){ vB = look.y; gl_PointSize = look.x * max(px, 1.0) * 1.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform float space; varying float vB; void main(){ float a = smoothstep(0.5, 0.05, length(gl_PointCoord - 0.5)); gl_FragColor = vec4(vec3(0.93, 0.95, 1.0) * vB * a * space, 1.0); }`,
+    }),
+  );
+  stars.renderOrder = -9;
+  stars.frustumCulled = false;
+  scene.add(stars);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   let environment: THREE.WebGLRenderTarget | null = null;
@@ -137,7 +177,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, anc
     const mesh = new THREE.Mesh(geo, material);
     mesh.frustumCulled = false;
     scene.add(mesh);
-    return { members, place, look };
+    return { mesh, members, place, look };
   });
 
   const hemi = new THREE.HemisphereLight('#ffffff', '#806050', 0.7);
@@ -154,6 +194,10 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, anc
     sunDir,
     ready: lit,
     textures: [...skies, ...maps],
+    /** 0 is open sky, 1 is deep space. */
+    setSpace(amount: number) {
+      uniforms.space.value = amount;
+    },
     update(u: number, time: number, camera: THREE.Camera) {
       let i = 0;
       while (i < STOPS.length - 2 && u > STOPS[i + 1].u) i++;
@@ -162,17 +206,28 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, anc
       const k = THREE.MathUtils.smoothstep(u, a.u, b.u);
       const lerp = THREE.MathUtils.lerp;
       [sun.color, fog.color, hemi.color, hemi.groundColor].forEach((c, n) => c.copy(a.colors[n]).lerp(b.colors[n], k));
+      const space = uniforms.space.value;
+      sun.color.lerp(KEY, space);
+      fog.color.lerp(VOID, space);
       uniforms.fogColor.value.copy(fog.color);
       uniforms.weights.value.set(lerp(a.mix[0], b.mix[0], k), lerp(a.mix[1], b.mix[1], k), lerp(a.mix[2], b.mix[2], k));
       sunDir.copy(LIGHT);
-      sun.intensity = lerp(a.power, b.power, k);
-      scene.environmentIntensity = lerp(a.env, b.env, k);
+      sun.intensity = lerp(lerp(a.power, b.power, k), 4.2, space);
+      hemi.intensity = lerp(0.7, 0.22, space);
+      scene.environmentIntensity = lerp(a.env, b.env, k) * (1 - space);
+      stars.visible = space > 0;
+      stars.position.copy(camera.position);
       const night = lerp(a.night, b.night, k);
       dome.position.copy(camera.position);
 
       tint.copy(white).lerp(sun.color, 0.6).multiplyScalar(1 - night * 0.55);
       tintUniform.value.copy(tint);
+      // In deep space there is no sky to paint and there are no clouds to sort.
+      dome.visible = space < 1;
+      scene.background = space < 1 ? null : DEEP;
       for (const group of groups) {
+        group.mesh.visible = space < 1;
+        if (space === 1) continue;
         for (const c of group.members) {
           c.pos.x = c.home + Math.sin(time * 0.04 + c.phase) * 3;
           c.depth = c.pos.distanceTo(camera.position);
@@ -181,7 +236,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, anc
         group.members.sort((p, q) => q.depth - p.depth);
         group.members.forEach((c, n) => {
           // Thin out at the lens so flying through reads as mist, not a white wall.
-          const alpha = c.base * THREE.MathUtils.smoothstep(c.depth, 6, 30) * (1 - THREE.MathUtils.smoothstep(c.depth, 190, 260));
+          const alpha = (1 - space) * c.base * THREE.MathUtils.smoothstep(c.depth, 6, 30) * (1 - THREE.MathUtils.smoothstep(c.depth, 190, 260));
           group.place.setXYZ(n, c.pos.x, c.pos.y, c.pos.z);
           group.look.setXYZ(n, c.size * c.flip, c.size * 0.667, alpha);
         });

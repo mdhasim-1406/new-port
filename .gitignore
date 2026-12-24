@@ -25,3 +25,8 @@ tmp/
 *.sw?
 .vercel
 .env*
+
+# Blender work files, rebuilt by scripts/station/build.py
+scripts/station/raw/
+scripts/station/previews/
+__pycache__/

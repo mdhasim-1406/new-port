@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { CopyEmailButton } from './components/CopyEmailButton';
 import forecast from './data/forecast.json';
 import { AT_A_GLANCE, CAPABILITIES, PROCESS_PRINCIPLES, PROFILE, PROJECTS, type PortfolioProject } from './data/portfolio';
-import type { Spot, WorldHandle } from './world/engine';
+import type { Spot, WorldHandle, WorldName } from './world/engine';
 import { createAmbience } from './world/sound';
 
 const HEADLINES: Record<string, string> = {
@@ -27,10 +27,13 @@ const ROUTE = [
   ['contact', 'Hire', 'Lighthouse'],
 ] as const;
 
+/** /?world=silicon opens the second world directly. */
+const START: WorldName = new URLSearchParams(location.search).get('world') === 'silicon' ? 'silicon' : 'sky';
+
 /** How far into a section the text is fully shown, so links land on a composed view. */
 const LANDING: Record<string, string> = { top: '0px', contact: '45%' };
 
-function Chapter({ id, poster, active, onExplore, children }: { id: string; poster: string; active: string; onExplore?: (id: string) => void; children: ReactNode }) {
+function Chapter({ id, poster, active, onExplore, head, children }: { id: string; poster: string; active: string; onExplore?: (id: string) => void; head: ReactNode; children: ReactNode }) {
   const [more, setMore] = useState(false);
   return (
     <section className={`chapter ch-${id}${active === id ? ' on' : ''}`} data-chapter={id} data-more={more || undefined}>
@@ -38,18 +41,21 @@ function Chapter({ id, poster, active, onExplore, children }: { id: string; post
       <div className="pane">
         <img className="poster" src={`/posters/${poster}.webp`} alt="" loading="lazy" />
         <div className="copy">
-          {children}
-          <div className="foot">
-            {id !== 'top' && (
-              <button type="button" className="more" aria-expanded={more} onClick={() => setMore(!more)}>
-                {more ? 'Less' : 'Details'}
-              </button>
-            )}
-            {onExplore && (
-              <button type="button" className="explore-open" onClick={() => onExplore(id)}>
-                Explore this island
-              </button>
-            )}
+          <div className="head">{head}</div>
+          <div className="deck">
+            {children}
+            <div className="foot">
+              {id !== 'top' && (
+                <button type="button" className="more" aria-expanded={more} onClick={() => setMore(!more)}>
+                  {more ? 'Less' : 'Details'}
+                </button>
+              )}
+              {onExplore && (
+                <button type="button" className="explore-open" onClick={() => onExplore(id)}>
+                  Explore this island
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -130,6 +136,9 @@ export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldRef = useRef<WorldHandle | null>(null);
   const soundRef = useRef<ReturnType<typeof createAmbience> | null>(null);
+  const [world, setWorld] = useState<WorldName>(START);
+  const [passage, setPassage] = useState<'idle' | 'loading' | 'crossing'>('idle');
+  const skipRef = useRef<AbortController | null>(null);
   const [city, setCity] = useState(1);
   const cityRef = useRef(city);
   const [open, setOpen] = useState<PortfolioProject | null>(null);
@@ -156,6 +165,7 @@ export function App() {
         const sections = [...document.querySelectorAll<HTMLElement>('[data-chapter]')];
         worldRef.current = createWorld(canvas, sections, setLoaded, (speed) => soundRef.current?.setFlight(speed));
         worldRef.current.setCity(cityRef.current);
+        void worldRef.current.setWorld(START);
       })
       .catch((error) => {
         console.error(error);
@@ -187,6 +197,44 @@ export function App() {
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
     return () => io.disconnect();
   }, []);
+
+  // Fetch the other world once this one is complete, unless the visitor is saving data.
+  useEffect(() => {
+    if (flat || loaded < ROUTE.length) return;
+    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const timer = setTimeout(() => {
+      void worldRef.current?.prepare(world === 'sky' ? 'silicon' : 'sky');
+      // The other world's letters too, so the change of type does not stall the crossing.
+      ['500 1em Texturina', '500 1em Handjet', "400 1em 'Sometype Mono'"].forEach((font) => void document.fonts.load(font));
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [flat, loaded, world]);
+
+  const cross = async () => {
+    const handle = worldRef.current;
+    if (!handle || skipRef.current) return;
+    const to: WorldName = world === 'sky' ? 'silicon' : 'sky';
+    const control = (skipRef.current = new AbortController());
+    setPassage('loading');
+    try {
+      await handle.prepare(to);
+      setPassage('crossing');
+      document.documentElement.classList.add('cinema');
+      await handle.cross(to, control.signal, () => {
+        setWorld(to);
+        const url = new URL(location.href);
+        if (to === 'silicon') url.searchParams.set('world', to);
+        else url.searchParams.delete('world');
+        history.replaceState(null, '', url);
+      });
+    } catch (error) {
+      console.error(error);
+    } finally {
+      document.documentElement.classList.remove('cinema');
+      skipRef.current = null;
+      setPassage('idle');
+    }
+  };
 
   const toggleSound = () => {
     const next = !sound;
@@ -223,13 +271,13 @@ export function App() {
   const place = ROUTE.find(([id]) => id === active)?.[2];
 
   return (
-    <div className={flat ? 'site flat' : 'site'}>
+    <div className={flat ? 'site flat' : 'site'} data-world={world}>
       <canvas ref={canvasRef} className="sky" aria-hidden="true" />
       <div className="bars" aria-hidden="true" />
 
       <div className={`loader${loaded > 0 || flat ? ' done' : ''}`} role="status">
         <p>{PROFILE.monogram}</p>
-        <span>Raising the islands</span>
+        <span>{world === 'sky' ? 'Raising the islands' : 'Waking the machines'}</span>
       </div>
 
       <header className="bar">
@@ -257,10 +305,22 @@ export function App() {
         </nav>
       </header>
 
+      {!flat && loaded === ROUTE.length && !tour && (
+        <button
+          type="button"
+          className="passage"
+          disabled={passage === 'loading'}
+          onClick={passage === 'crossing' ? () => skipRef.current?.abort() : cross}
+        >
+          {passage === 'crossing' ? 'Skip' : passage === 'loading' ? 'One moment' : world === 'sky' ? 'Turn it to silicon' : 'Turn it back to sky'}
+        </button>
+      )}
+
       <main id="main">
-        <Chapter id="top" poster="gate" active={active} onExplore={flat || loaded < ROUTE.length ? undefined : explore}>
+        <Chapter id="top" poster="gate" active={active} onExplore={flat || loaded < ROUTE.length ? undefined : explore} head={<>
           <p className="kicker">{PROFILE.eyebrow}</p>
           <h1>{PROFILE.headline}</h1>
+          </>}>
           <p className="lede">{PROFILE.subcopy}</p>
           <p className="enter">
             Scroll to step through the gate
@@ -269,11 +329,12 @@ export function App() {
         </Chapter>
 
         {PROJECTS.map((p) => (
-          <Chapter key={p.id} id={p.id} poster={POSTERS[p.id]} active={active} onExplore={flat || loaded < ROUTE.length ? undefined : explore}>
+          <Chapter key={p.id} id={p.id} poster={POSTERS[p.id]} active={active} onExplore={flat || loaded < ROUTE.length ? undefined : explore} head={<>
             <p className="kicker">
               {p.index} · {p.title}
             </p>
             <h2>{HEADLINES[p.id]}</h2>
+          </>}>
             <div className="rail">
               <div className="summary">
                 <p className="lede">{p.summary}</p>
@@ -328,9 +389,10 @@ export function App() {
           </Chapter>
         ))}
 
-        <Chapter id="craft" poster="craft" active={active} onExplore={flat || loaded < ROUTE.length ? undefined : explore}>
+        <Chapter id="craft" poster="craft" active={active} onExplore={flat || loaded < ROUTE.length ? undefined : explore} head={<>
           <p className="kicker">06 · How the work is done</p>
           <h2>Five habits. Turn one and the rest move.</h2>
+          </>}>
           <ol className="principles rail">
             {PROCESS_PRINCIPLES.map((p) => (
               <li key={p.index}>{p.title}</li>
@@ -339,9 +401,10 @@ export function App() {
           <p className="mono skills">{CAPABILITIES.map((c) => c.title).join('  ·  ')}</p>
         </Chapter>
 
-        <Chapter id="contact" poster="lighthouse" active={active} onExplore={flat || loaded < ROUTE.length ? undefined : explore}>
+        <Chapter id="contact" poster="lighthouse" active={active} onExplore={flat || loaded < ROUTE.length ? undefined : explore} head={<>
           <p className="kicker">07 · End of the route</p>
           <h2>Hiring for AI or full-stack? The light is on.</h2>
+          </>}>
           <dl className="glance rail">
             {AT_A_GLANCE.slice(0, 4).map((item) => (
               <div key={item.label}>
