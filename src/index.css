@@ -95,15 +95,14 @@
 }
 
 /* ---------- Phone first: the world above, a journal page below ---------- */
-.chapter { position: relative; height: 250svh; }
-.ch-top { height: 240svh; }
-.ch-contact { height: 180svh; }
+/* Chapters are only scroll distance. Their panels are pinned, so wherever a scroll stops the text is composed. */
+.chapter { position: relative; height: 150svh; }
+.ch-contact { height: 200svh; }
 .anchor { position: absolute; left: 0; width: 1px; height: 1px; }
 .pane {
   --tabs: calc(54px + env(safe-area-inset-bottom));
-  position: sticky;
-  top: 0;
-  height: 100svh;
+  position: fixed;
+  inset: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -119,7 +118,6 @@
   transition: opacity 0.3s ease, translate 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 [data-off] .copy { opacity: 0; translate: 0 48px; pointer-events: none; }
-[data-off] .copy:focus-within { opacity: 1; translate: 0; pointer-events: auto; }
 .on .copy > * { animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .on .copy > :nth-child(2) { animation-delay: 0.05s; }
 .on .copy > :nth-child(3) { animation-delay: 0.1s; }
@@ -267,7 +265,10 @@ dd { margin: 2px 0 0; }
 /* Posters stand in only when WebGL or an island is unavailable. */
 .poster { display: none; }
 .flat .sky { display: none; }
-.flat .chapter { height: auto; min-height: 100svh; }
+.flat .chapter { height: auto; }
+.flat .pane { position: relative; min-height: 100svh; }
+[data-off] .poster { visibility: hidden; }
+.flat [data-off] .poster { visibility: visible; }
 .flat [data-off] .copy { opacity: 1; translate: 0; pointer-events: auto; }
 .flat .poster, .model-failed .poster { display: block; position: absolute; top: 76px; right: 0; width: 100%; max-height: 34svh; object-fit: contain; }
 @media (min-width: 860px) {

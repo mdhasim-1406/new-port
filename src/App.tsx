@@ -35,8 +35,10 @@ const LANDING: Record<string, string> = { top: '0px', contact: '45%' };
 
 function Chapter({ id, poster, active, onExplore, head, children }: { id: string; poster: string; active: string; onExplore?: (id: string) => void; head: ReactNode; children: ReactNode }) {
   const [more, setMore] = useState(false);
+  // Panels are pinned to the screen, so tabbing into another chapter has to bring the page along.
+  const follow = () => active !== id && document.getElementById(id)?.scrollIntoView();
   return (
-    <section className={`chapter ch-${id}${active === id ? ' on' : ''}`} data-chapter={id} data-more={more || undefined}>
+    <section className={`chapter ch-${id}${active === id ? ' on' : ''}`} data-chapter={id} data-more={more || undefined} onFocus={follow}>
       <span id={id} className="anchor" style={{ top: LANDING[id] ?? '30%' }} />
       <div className="pane">
         <img className="poster" src={`/posters/${poster}.webp`} alt="" loading="lazy" />
@@ -187,10 +189,10 @@ export function App() {
   }, [city]);
 
   useEffect(() => {
-    // Whichever chapter crosses the middle of the screen is the active one.
+    // The chapter at the top edge is the active one, the same rule the camera follows.
     const io = new IntersectionObserver(
       (entries) => entries.forEach((e) => e.isIntersecting && setActive((e.target as HTMLElement).dataset.chapter!)),
-      { rootMargin: '-50% 0px -50% 0px' },
+      { rootMargin: '0px 0px -100% 0px' },
     );
     document.querySelectorAll('[data-chapter]').forEach((s) => io.observe(s));
     // The page renders after the browser has already looked for the #hash target.

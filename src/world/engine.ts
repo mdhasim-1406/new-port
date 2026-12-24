@@ -328,7 +328,7 @@ export function createWorld(
   const centre = new THREE.Vector3();
   const startU = readU();
   // Where the camera is along the shot list, and how fast it is moving there.
-  let s = shotFor(Math.floor(startU), startU % 1);
+  let s = shotFor(clamp(Math.floor(startU), 0, sections.length - 1));
   let velocity = 0;
   let u = startU;
   let held = -1;
@@ -369,14 +369,14 @@ export function createWorld(
 
     const raw = readU();
     const chapter = clamp(Math.floor(raw), 0, sections.length - 1);
-    const shot = shotFor(chapter, raw - chapter);
+    const shot = shotFor(chapter);
     u += (raw - u) * (still ? 1 : 1 - Math.exp(-4 * dt));
     if (still) {
       s = shot;
       velocity = 0;
     } else {
       // Long jumps (route links) fly faster, so no trip drags.
-      const next = glide(s, shot, velocity, 0.6, Math.max(0.8, Math.abs(shot - s) * 0.75), dt);
+      const next = glide(s, shot, velocity, 0.5, Math.max(1.1, Math.abs(shot - s) * 1.2), dt);
       s = clamp(next.value, 0, SHOT_COUNT - 1);
       velocity = next.velocity;
     }
@@ -452,7 +452,7 @@ export function createWorld(
 
     // ---------- text arrives after the camera does ----------
     sections.forEach((section, i) => {
-      const on = exploring === null && !event && i === chapter && (i === 0 ? shot === 0 : true) && Math.abs(s - shot) < 0.28;
+      const on = exploring === null && !event && i === chapter && Math.abs(s - shot) < 0.35;
       if (on === shown[i]) return;
       shown[i] = on;
       section.toggleAttribute('data-off', !on);
@@ -463,7 +463,7 @@ export function createWorld(
     const to = shotPlace(a + 1);
     const near = exploring ?? (f < 0.5 ? from : to);
     islands.forEach((island, i) => {
-      const inView = i === exploring || (i >= from && i <= (weak ? Math.max(to, from + 1) : to + 1));
+      const inView = i === exploring || (i >= from && i <= (weak || coarse ? Math.max(to, from + 1) : to + 1));
       const machine = station.machines[i];
       const land = event ? (event.mode === 1 ? t < SWAP.gone[1] : t > SWAP.born[2]) : !silicon;
       const metal = event ? (event.mode === 1 ? t > SWAP.born[1] : t < SWAP.gone[2]) : silicon;
@@ -473,7 +473,7 @@ export function createWorld(
       if (event || !inView || !(silicon ? machine : island.update)) return;
       // Mechanisms play once you land, and scrolling can push them further.
       let goal = clamp(u - i, 0, 1);
-      if (i === 0) goal = clamp(s, 0, 1) * 0.6;
+      if (i === 0) goal = Math.max(clamp(u * 1.3, 0, 1), clamp(s * 2.5, 0, 1)) * 0.6; // the doors open ahead of you
       else if (exploring === i) goal = 0.75;
       else if (i === chapter && arrived) goal = Math.max(goal, Math.min(0.78, dwell / 4.5));
       island.p += (goal - island.p) * (1 - Math.exp(-2.6 * dt));
@@ -594,7 +594,7 @@ export function createWorld(
       if (event || (to === 'silicon') === silicon) return;
       await prepare();
       if (disposed) return;
-      const i = shotPlace(shotFor(clamp(Math.floor(readU()), 0, sections.length - 1), readU() % 1));
+      const i = clamp(Math.floor(readU()), 0, sections.length - 1);
       const land = islands[i];
       const machine = station.machines[i];
       // Reduced motion, a missing model or an early skip: a plain cut.

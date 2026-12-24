@@ -31,8 +31,8 @@ export const MACHINE_FRAMES: typeof FRAMES = [
 
 export const SHOT_COUNT = FRAMES.length;
 export const shotPlace = (shot: number) => FRAMES[shot][0];
-/** Which shot a scroll position asks for. The gate chapter has two: outside, then at the doors. */
-export const shotFor = (chapter: number, progress: number) => (chapter === 0 ? (progress > 0.3 ? 1 : 0) : chapter + 1);
+/** Which shot a chapter rests on. Shot 1, at the doors, is only flown through, so every stop has its text. */
+export const shotFor = (chapter: number) => (chapter === 0 ? 0 : chapter + 1);
 
 export function createDirector(frames = FRAMES) {
   const UP = new THREE.Vector3(0, 1, 0);
