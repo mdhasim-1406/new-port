@@ -167,12 +167,12 @@ export function createWorld(
       o.frustumCulled = false;
     });
     group.visible = true;
-    lens.target.scissor.set(0, 0, 1, 1);
-    lens.target.scissorTest = true;
+    // Shrink the viewport, never clip: some drivers prepare clipped drawing separately, then stall on the first real frame.
+    lens.target.viewport.set(0, 0, 1, 1);
     renderer.setRenderTarget(lens.target);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
-    lens.target.scissorTest = false;
+    lens.target.viewport.set(0, 0, lens.target.width, lens.target.height);
     group.visible = visible;
     culled.forEach((o) => (o.frustumCulled = true));
   };
